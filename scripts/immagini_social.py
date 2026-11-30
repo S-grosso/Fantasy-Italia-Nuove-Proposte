@@ -49,13 +49,19 @@ PREFISSO_SOCIAL = f"{PREFISSO_COPERTINE}{CARTELLA}/"
 # Se cambia il disegno, si alza questo numero: tutte le impronte cambiano e
 # al giro dopo le immagini si rifanno da sole.
 # 3 (15 ottobre 2026): i premi accanto all'esordio.
-VERSIONE_DISEGNO = "3"
+# 4 (30 novembre 2026): il sottogenere, prima dell'esordio e dei premi.
+VERSIONE_DISEGNO = "4"
 
 LARGHEZZA, ALTEZZA = 1080, 1350
 MARGINE = 70
 QUALITA = 88
 TIMEOUT = 30
 PAUSA = 0.3
+# pagine.yml si ferma dopo 10 minuti, e un giro interrotto non pubblica le
+# pagine. Un cambio di disegno rifa' tutte le immagini (218 a fine novembre
+# 2026, circa 1,8 secondi l'una): oltre questo tempo lo script si ferma e
+# le rimaste si fanno al giro dopo.
+TEMPO_MASSIMO = 6 * 60
 
 # I colori del sito, cosi' l'immagine si riconosce quando si arriva al catalogo.
 FONDO = (15, 16, 19)
@@ -67,6 +73,9 @@ BORDO = (42, 46, 64)
 # distinguono dal contrassegno dell'esordio.
 PREMIO = (159, 200, 255)
 PREMIO_BORDO = (40, 84, 170)
+# Il sottogenere ha i colori della sua etichetta sul sito (.tag.genre).
+GENERE = (201, 160, 255)
+GENERE_BORDO = (90, 61, 138)
 # Oltre questo numero di premi l'immagine ruberebbe spazio alla copertina:
 # si mostrano i primi, nell'ordine in cui stanno nella scheda.
 MAX_PREMI = 2
@@ -87,7 +96,7 @@ CARATTERI = {
     ],
 }
 
-CAMPI = "id,slug,title,author,publisher,year,cover_url,is_debut,labels"
+CAMPI = "id,slug,title,author,publisher,year,cover_url,is_debut,labels,genre"
 
 UA = {"User-Agent": "FantasyItaliaBot/1.0 (+https://www.fantasyitalianuoveproposte.it)"}
 
@@ -265,10 +274,14 @@ def componi(copertina, b):
     f_autore = che_sta(b.get("author") or "", "normale", 36, 24, utile)
     f_dati = che_sta(dati, "normale", 28, 20, utile)
 
-    # Contrassegni sopra il titolo: l'esordio e i premi, in pastiglie come le
-    # etichette del sito.
+    # Contrassegni sopra il titolo: sottogenere, esordio e premi, in pastiglie
+    # come le etichette del sito e nello stesso ordine. Il sottogenere in
+    # minuscolo, come lo mostra il sito.
     f_pastiglia = carattere("grassetto", 24)
-    pastiglie = [("ESORDIO", ACCENTO, ACCENTO)] if b.get("is_debut") is True else []
+    genere = str(b.get("genre") or "").strip().lower()
+    pastiglie = [(genere, GENERE, GENERE_BORDO)] if genere else []
+    if b.get("is_debut") is True:
+        pastiglie.append(("ESORDIO", ACCENTO, ACCENTO))
     pastiglie += [(p, PREMIO, PREMIO_BORDO) for p in premi_da_mostrare(b)]
     righe_pastiglie = disponi_pastiglie(pastiglie, f_pastiglia, utile)
     passo_pastiglie = altezza_riga(f_pastiglia) + 22
@@ -337,7 +350,7 @@ def firma(b):
     """Impronta di tutto cio' che compare nell'immagine, piu' la versione del disegno."""
     parti = [VERSIONE_DISEGNO, b.get("title"), b.get("author"), b.get("publisher"),
              b.get("year"), b.get("cover_url"), b.get("is_debut"),
-             "·".join(premi_da_mostrare(b))]
+             "·".join(premi_da_mostrare(b)), b.get("genre")]
     return hashlib.sha1("|".join(str(p) for p in parti).encode("utf-8")).hexdigest()[:12]
 
 
@@ -419,7 +432,11 @@ def main():
 
     print(f"Immagini per i social da preparare: {len(da_fare)}")
     fatte, fallite = 0, []
+    inizio = time.monotonic()
     for b in da_fare:
+        if time.monotonic() - inizio > TEMPO_MASSIMO:
+            print(f"  Tempo finito: {len(da_fare) - fatte - len(fallite)} rimandate al prossimo giro.")
+            break
         try:
             r = requests.get(b["cover_url"], headers=UA, timeout=TIMEOUT)
             r.raise_for_status()
