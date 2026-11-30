@@ -451,8 +451,10 @@
 
   /* ---------------- carosello del mese ----------------
      Un post per gli esordi (o le uscite) di un mese: prima tutte le
-     copertine insieme, poi una slide per libro con la frase e "Per chi ha
-     amato". Formato post, 1080x1350. */
+     copertine insieme, poi per ogni libro la sua card (social_url), la stessa
+     del kit autore. La card ha sempre le stesse parti: una slide con la
+     frase e una senza, una accanto all'altra, facevano sembrare il carosello
+     montato a caso (novembre 2026: 7 libri su 11 avevano la frase). */
 
   const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio',
                 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
@@ -550,71 +552,49 @@
     return c;
   }
 
-  // Una slide per libro: la copertina intera in alto e, sotto, la frase e
-  // "Per chi ha amato", poi titolo e autore piccoli. Senza la frase, titolo e
-  // autore prendono il suo posto, in grande.
+  // Nelle storie e nei Reel la card 4:5 sta intera al centro, sui colori
+  // della sua copertina. E' grande quanto basta perche' il suo contenuto
+  // (largo al massimo UTILE) cada fra le due fasce laterali: i suoi margini
+  // sono solo fondo e possono finirci sotto. Larga quanto la zona sicura,
+  // la copertina risultava piccola. Il marchio e' gia' nella card.
+  function slideCardVerticale(card, copertina){
+    const zona = ZONA_VERTICALE;
+    const { c, ctx } = nuovaTela(A_VERTICALE);
+    sfondo(ctx, copertina, 0.80);
+    const w = Math.round(L * (L - 2 * zona.destra) / UTILE), h = Math.round(w * A / L);
+    copertinaIn(ctx, card, CENTRO - w / 2, zona.alto + (zona.fondo - zona.alto - h) / 2, w, h, 18);
+    return c;
+  }
+
+  // Il ripiego quando la card manca (scheda appena pubblicata, prima del
+  // giro di pagine.yml): copertina, titolo e autore, le stesse parti della
+  // card, cosi' la slide non stona accanto alle altre.
   function slideLibroDelMese(copertina, b, o){
-    // Qui UTILE e' la larghezza del formato scelto: copre quella del post.
-    const { H, zona, larghezza: UTILE } = areaMese(o);
+    const { H, zona, larghezza } = areaMese(o);
     const { c, ctx } = nuovaTela(H);
     sfondo(ctx, copertina, 0.80);
     const limite = marchio(ctx, zona.fondo) - 28;
     const STACCO = 30;
-    const blocchi = [];   // [righe, misura, peso, colore, interlinea]
-    let alto = 0;
-    const aggiungi = (blocco, peso, colore) => {
-      if(!blocco || !blocco.righe.length) return;
-      if(blocchi.length) alto += STACCO;
-      blocchi.push([blocco, peso, colore]);
-      alto += blocco.alto;
-    };
-
-    const affini = b.letture_affini ? 'Per chi ha amato: ' + b.letture_affini : '';
-    if(b.pitch){
-      aggiungi(adatta(ctx, b.pitch, { peso: 700, max: 52, min: 34, larghezza: UTILE, altezza: 4 * altezzaRiga(52), maxRighe: 4, bilancia: true }), 700, INCHIOSTRO);
-      if(affini) aggiungi(adatta(ctx, affini, { peso: 400, max: 32, min: 24, larghezza: UTILE, altezza: 3 * altezzaRiga(32), maxRighe: 3 }), 400, 'affini');
-      const firma = rigaCheSta(ctx, [b.title, b.author].filter(Boolean).join(' · '), 400, 26, 20, UTILE);
-      aggiungi({ righe: [{ t: firma.t }], misura: firma.misura, alto: altezzaRiga(firma.misura) }, 400, SPENTO);
-    } else {
-      aggiungi(adatta(ctx, b.title || '', { peso: 700, max: 56, min: 36, larghezza: UTILE, altezza: 3 * altezzaRiga(56), maxRighe: 3, bilancia: true }), 700, INCHIOSTRO);
-      if(b.author){
-        const a = rigaCheSta(ctx, b.author, 400, 34, 24, UTILE);
-        aggiungi({ righe: [{ t: a.t }], misura: a.misura, alto: altezzaRiga(a.misura) }, 400, SPENTO);
-      }
-      if(affini) aggiungi(adatta(ctx, affini, { peso: 400, max: 32, min: 24, larghezza: UTILE, altezza: 3 * altezzaRiga(32), maxRighe: 3 }), 400, 'affini');
-    }
-
-    let y = limite - alto;
+    const titolo = adatta(ctx, b.title || '', { peso: 700, max: 56, min: 36, larghezza, altezza: 3 * altezzaRiga(56), maxRighe: 3, bilancia: true });
+    const autore = b.author ? rigaCheSta(ctx, b.author, 400, 34, 24, larghezza) : null;
+    let y = limite - titolo.alto - (autore ? STACCO + altezzaRiga(autore.misura) : 0);
     if(copertina){
       const spazio = y - 50 - zona.alto;
-      copertinaIn(ctx, copertina, (L - UTILE) / 2, zona.alto, UTILE, Math.min(spazio, o.verticale ? 1000 : 820), 14);
+      copertinaIn(ctx, copertina, (L - larghezza) / 2, zona.alto, larghezza, Math.min(spazio, o.verticale ? 1000 : 820), 14);
     }
-
     ctx.textAlign = 'center';
-    blocchi.forEach(([blocco, peso, colore], i) => {
-      if(i) y += STACCO;
-      ctx.font = font(peso, blocco.misura);
-      blocco.righe.forEach((r, j) => {
-        const PREFISSO = 'Per chi ha amato:';
-        if(colore === 'affini' && j === 0 && r.t.startsWith(PREFISSO)){
-          // Come nel gancio: il prefisso nel colore d'accento, i titoli in grigio.
-          const x0 = CENTRO - ctx.measureText(r.t).width / 2;
-          ctx.textAlign = 'left';
-          ctx.fillStyle = ACCENTO; ctx.fillText(PREFISSO, x0, y);
-          ctx.fillStyle = SPENTO; ctx.fillText(r.t.slice(PREFISSO.length), x0 + ctx.measureText(PREFISSO).width, y);
-          ctx.textAlign = 'center';
-        } else {
-          ctx.fillStyle = colore === 'affini' ? SPENTO : colore;
-          ctx.fillText(r.t, CENTRO, y);
-        }
-        y += altezzaRiga(blocco.misura);
-      });
-    });
+    ctx.font = font(700, titolo.misura); ctx.fillStyle = INCHIOSTRO;
+    for(const r of titolo.righe){ ctx.fillText(r.t, CENTRO, y); y += altezzaRiga(titolo.misura); }
+    if(autore){
+      y += STACCO;
+      ctx.font = font(400, autore.misura); ctx.fillStyle = SPENTO;
+      ctx.fillText(autore.t, CENTRO, y);
+    }
     return c;
   }
 
-  // libri: schede approvate del mese (title, author, cover_url, pitch,
-  // letture_affini, instagram, slug). o: { anno, mese, soloEsordi, verticale }:
+  // libri: schede approvate del mese (title, author, cover_url, social_url,
+  // instagram, slug). o: { anno, mese, soloEsordi, verticale }:
   // verticale da' immagini 1080x1920 per storie e Reel, altrimenti 1080x1350.
   async function preparaMese(libri, o){
     const avvisi = [];
@@ -633,13 +613,28 @@
       try{ return await caricaImmagine(b.cover_url); }
       catch(e){ avvisi.push('Copertina non utilizzabile per «' + b.title + '» (' + dominio(b.cover_url) + ').'); return null; }
     }));
-    const senzaFrase = libri.filter(b => !b.pitch).map(b => '«' + b.title + '»');
-    if(senzaFrase.length) avvisi.push('Senza «Il libro in una frase» (nella slide compaiono titolo e autore): ' + senzaFrase.join(', ') + '.');
+    const card = await Promise.all(libri.slice(0, 19).map(async b => {
+      if(!b.social_url) return null;
+      try{ return await caricaImmagine(b.social_url); }
+      catch(e){ return null; }
+    }));
+    const senzaCard = libri.slice(0, 19).filter((b, i) => !card[i]).map(b => '«' + b.title + '»');
+    if(senzaCard.length){
+      avvisi.push('Manca la card di ' + senzaCard.join(', ') + ': la slide ha solo copertina, titolo e autore. '
+        + 'La card si prepara al prossimo giro delle pagine («Pubblica le pagine»); finito il giro, rifai il carosello.');
+    }
 
     const slide = [['insieme', titoloMese(o), slideInsieme(copertine.filter(Boolean), o, libri.length)]];
     libri.slice(0, 19).forEach((b, i) => {
-      slide.push([b.slug || ('libro-' + (i + 1)), b.title || 'Libro ' + (i + 1), slideLibroDelMese(copertine[i], b, o)]);
+      const disegno = !card[i] ? slideLibroDelMese(copertine[i], b, o)
+        : o.verticale ? slideCardVerticale(card[i], copertine[i])
+        : slideScheda(card[i]);
+      slide.push([b.slug || ('libro-' + (i + 1)), b.title || 'Libro ' + (i + 1), disegno]);
     });
+    if(slide.length > MAX_FILE_CONDIVISI){
+      avvisi.push(slide.length + ' immagini: dal telefono se ne possono condividere al massimo ' + MAX_FILE_CONDIVISI
+        + ' alla volta, quindi il pulsante le scarica. In Instagram le scegli poi dalla galleria, fino a 20 per carosello.');
+    }
     const base = (o.soloEsordi ? 'esordi-' : 'uscite-') + o.anno + '-' + String(o.mese).padStart(2, '0')
       + (o.verticale ? '-verticale' : '');
     return { immagini: await esporta(slide, base), avvisi };
@@ -740,10 +735,13 @@
   }
 
   // Il numero nel nome tiene l'ordine del carosello anche fra i file scaricati.
+  // JPEG e non PNG: sugli sfondi sfocati un PNG pesava qualche MB contro le
+  // centinaia di KB della card, e Instagram ricomprime comunque in JPEG.
+  // Tutte le tele sono opache, quindi la trasparenza non serve.
   function esporta(slide, base){
     return Promise.all(slide.map(async ([tipo, etichetta, c], i) => {
-      const blob = await new Promise((ok, ko) => c.toBlob(b => b ? ok(b) : ko(new Error('toBlob')), 'image/png'));
-      return { nome: base + '-' + (i + 1) + '-' + tipo + '.png', etichetta, blob, url: URL.createObjectURL(blob) };
+      const blob = await new Promise((ok, ko) => c.toBlob(b => b ? ok(b) : ko(new Error('toBlob')), 'image/jpeg', 0.92));
+      return { nome: base + '-' + (i + 1) + '-' + tipo + '.jpg', etichetta, blob, url: URL.createObjectURL(blob) };
     }));
   }
 
@@ -802,14 +800,26 @@
     return righe.join('\n');
   }
 
+  // Chrome rifiuta una condivisione con piu' di 10 file, con lo stesso errore
+  // di un tocco non valido (NotAllowedError), e canShare non lo segnala:
+  // il carosello di novembre 2026, 12 immagini, non apriva mai il pannello.
+  const MAX_FILE_CONDIVISI = 10;
+
+  function fileDa(immagini){
+    return immagini.map(i => new File([i.blob], i.nome, { type: i.blob.type }));
+  }
+
   function puoCondividere(immagini){
     // Solo su telefono e tablet, come nel sito: dal computer il pannello di
     // condivisione esiste, ma Instagram non c'e', e i file scaricati servono di piu'.
     const suTelefono = window.matchMedia && window.matchMedia('(pointer:coarse)').matches;
-    if(!suTelefono || !navigator.canShare) return false;
-    const file = immagini.map(i => new File([i.blob], i.nome, { type: 'image/png' }));
-    return navigator.canShare({ files: file });
+    if(!suTelefono || !navigator.canShare || immagini.length > MAX_FILE_CONDIVISI) return false;
+    return navigator.canShare({ files: fileDa(immagini) });
   }
+
+  // Le serie di immagini gia' rifiutate una volta: al secondo rifiuto non si
+  // chiede un terzo tocco, si scarica.
+  const rifiutate = new WeakSet();
 
   // La stessa logica di pulsanteInstagram in index.html: la didascalia negli
   // appunti subito, finche' il tocco e' "fresco"; poi il pannello di
@@ -822,7 +832,7 @@
     const nota = () => copiata ? ' La didascalia è negli appunti: incollala nel post.' : '';
 
     if(puoCondividere(immagini)){
-      const file = immagini.map(i => new File([i.blob], i.nome, { type: 'image/png' }));
+      const file = fileDa(immagini);
       // Solo i file: se insieme si passa del testo, alcune app prendono
       // quello e lasciano cadere le immagini.
       const [esito] = await Promise.allSettled([navigator.share({ files: file }), appunti]);
@@ -830,8 +840,12 @@
       const nome = esito.reason && esito.reason.name;
       if(nome === 'AbortError') return { testo: '' };
       // Safari a volte rifiuta il primo tocco: le immagini sono pronte, il
-      // secondo parte subito.
-      if(nome === 'NotAllowedError') return { testo: 'Immagini pronte: tocca ancora il pulsante.', ritocca: true };
+      // secondo parte subito. Se rifiuta anche quello, il motivo e' un
+      // altro e un terzo tocco non servirebbe: si scarica.
+      if(nome === 'NotAllowedError' && !rifiutate.has(immagini)){
+        rifiutate.add(immagini);
+        return { testo: 'Immagini pronte: tocca ancora il pulsante.', ritocca: true };
+      }
       // Qualunque altro errore: si ripiega sullo scaricamento.
     }
 

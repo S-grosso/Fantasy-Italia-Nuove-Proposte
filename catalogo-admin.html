@@ -1025,7 +1025,7 @@ Visto che è un esordio, se ti fa piacere possiamo organizzare un'intervista da 
 
   /* ---------------- carosello del mese ----------------
      Si filtra prima, cosi' si vede quali titoli entrano nel post (e quali
-     non hanno ancora la frase); poi il pulsante prepara le immagini. Il
+     non hanno ancora la card); poi il pulsante prepara le immagini. Il
      disegno sta in carosello-admin.js, come per la singola scheda. */
   let meseLibri = [], meseOpzioni = null, meseImmagini = [];
 
@@ -1059,7 +1059,7 @@ Visto che è un esordio, se ti fa piacere possiamo organizzare un'intervista da 
     };
     if(!o.anno || !o.mese){ avvisa('Scegli anno e mese.', 'err'); return; }
     let q = supa.from('books')
-      .select('id,slug,title,author,cover_url,pitch,letture_affini,instagram,is_debut')
+      .select('id,slug,title,author,cover_url,social_url,instagram,is_debut')
       .eq('status', 'approved').eq('year', o.anno).eq('release_month', o.mese)
       .order('title');
     if(o.soloEsordi) q = q.eq('is_debut', true);
@@ -1077,7 +1077,7 @@ Visto che è un esordio, se ti fa piacere possiamo organizzare un'intervista da 
       const r = document.createElement('div');
       r.style.marginTop = '4px';
       r.textContent = '«' + b.title + '» — ' + (b.author || 'autore mancante')
-        + (b.pitch ? '' : ' · senza frase');
+        + (b.social_url ? '' : ' · card non ancora pronta');
       box.appendChild(r);
     });
     $('#meseAzioni').classList.remove('hidden');
