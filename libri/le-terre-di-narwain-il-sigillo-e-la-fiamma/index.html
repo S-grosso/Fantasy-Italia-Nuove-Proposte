@@ -83,6 +83,20 @@
   /* Negli articoli la riga sta fra la data e il testo: serve aria sotto. */
   .articolo .condividi{margin:0 0 20px}
   .articolo .nota{margin:-10px 0 20px}
+
+  .correlati{margin-top:22px}
+  .correlati h2{font-size:16px;margin:0 0 10px;color:var(--muted);font-weight:600}
+  .correlati h2 + .griglia + h2{margin-top:20px}
+  .griglia{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .griglia a{display:block;background:#10121a;border:1px solid var(--border);border-radius:10px;padding:8px;
+             color:var(--ink);text-decoration:none}
+  .griglia a:hover{border-color:var(--accent)}
+  .griglia img,.griglia .vuota{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;
+             background:#080a0f;border:1px solid var(--border)}
+  .griglia .t{font-size:13px;font-weight:600;line-height:1.3;margin-top:7px;
+             display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .griglia .a{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media (max-width:640px){ .griglia{grid-template-columns:repeat(2,minmax(0,1fr))} }
 </style>
 </head>
 <body>
@@ -94,7 +108,7 @@
 <main>
   <article>
     <div class="head">
-      <img class="cover" src="https://nncnhlbaqnfqtjwembii.supabase.co/storage/v1/object/public/copertine/le-terre-di-narwain-il-sigillo-e-la-fiamma.jpg" alt="Copertina di Le Terre di Narwain - Il Sigillo e la Fiamma" loading="eager">
+      <img class="cover" src="/copertine/media/le-terre-di-narwain-il-sigillo-e-la-fiamma.jpg" alt="Copertina di Le Terre di Narwain - Il Sigillo e la Fiamma" loading="eager">
       <div>
         <h1>Le Terre di Narwain - Il Sigillo e la Fiamma</h1>
         <div class="by">Aurora Nardoni • Pav Edizioni • 2024</div>
@@ -171,6 +185,7 @@ Realtà nascoste e a lungo dimenticate stanno per infrangere secoli di silenzio 
 })();
 </script>
   </article>
+  <section class="correlati"><h2>Altri libri di Aurora Nardoni</h2><div class="griglia"><a href="/libri/le-terre-di-narwain-il-figlio-dell-oblio/"><img src="/copertine/mini/le-terre-di-narwain-il-figlio-dell-oblio.jpg" alt="" loading="lazy" decoding="async"><div class="t">Le Terre di Narwain - Il figlio dell’Oblio</div><div class="a">Aurora Nardoni</div></a></div><h2>Altri titoli epic fantasy</h2><div class="griglia"><a href="/libri/lo-specchio-dell-anima/"><img src="/copertine/mini/lo-specchio-dell-anima.jpg" alt="" loading="lazy" decoding="async"><div class="t">Lo Specchio dell&#x27;Anima</div><div class="a">Alessandro Del Gaudio</div></a><a href="/libri/lythora-il-ritorno-dell-erede/"><img src="/copertine/mini/lythora-il-ritorno-dell-erede.jpg" alt="" loading="lazy" decoding="async"><div class="t">Lythora - Il Ritorno dell&#x27;Erede</div><div class="a">Ambra Moon</div></a><a href="/libri/lythora-la-guerra-dei-regni/"><img src="/copertine/mini/lythora-la-guerra-dei-regni.jpg" alt="" loading="lazy" decoding="async"><div class="t">Lythora - La guerra dei Regni</div><div class="a">Ambra Moon</div></a><a href="/libri/namirya-l-enigma-degli-elfi/"><img src="/copertine/mini/namirya-l-enigma-degli-elfi.jpg" alt="" loading="lazy" decoding="async"><div class="t">Namirya. L&#x27;enigma degli Elfi</div><div class="a">Riccardo Dini</div></a></div></section>
 </main>
 
 <footer>

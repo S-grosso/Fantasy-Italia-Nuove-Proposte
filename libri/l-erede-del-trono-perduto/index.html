@@ -83,6 +83,20 @@
   /* Negli articoli la riga sta fra la data e il testo: serve aria sotto. */
   .articolo .condividi{margin:0 0 20px}
   .articolo .nota{margin:-10px 0 20px}
+
+  .correlati{margin-top:22px}
+  .correlati h2{font-size:16px;margin:0 0 10px;color:var(--muted);font-weight:600}
+  .correlati h2 + .griglia + h2{margin-top:20px}
+  .griglia{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .griglia a{display:block;background:#10121a;border:1px solid var(--border);border-radius:10px;padding:8px;
+             color:var(--ink);text-decoration:none}
+  .griglia a:hover{border-color:var(--accent)}
+  .griglia img,.griglia .vuota{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;
+             background:#080a0f;border:1px solid var(--border)}
+  .griglia .t{font-size:13px;font-weight:600;line-height:1.3;margin-top:7px;
+             display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .griglia .a{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media (max-width:640px){ .griglia{grid-template-columns:repeat(2,minmax(0,1fr))} }
 </style>
 </head>
 <body>
@@ -94,7 +108,7 @@
 <main>
   <article>
     <div class="head">
-      <img class="cover" src="https://nncnhlbaqnfqtjwembii.supabase.co/storage/v1/object/public/copertine/l-erede-del-trono-perduto.jpg" alt="Copertina di L&#x27;erede del trono perduto" loading="eager">
+      <img class="cover" src="/copertine/media/l-erede-del-trono-perduto.jpg" alt="Copertina di L&#x27;erede del trono perduto" loading="eager">
       <div>
         <h1>L&#x27;erede del trono perduto</h1>
         <div class="by">P. Sacchi • Streetlib • 2024</div>
@@ -167,6 +181,7 @@ Lungo la via incontrerà un elfo dei boschi e un orco che la seguiranno in quell
 })();
 </script>
   </article>
+  <section class="correlati"><h2>Altri titoli epic fantasy</h2><div class="griglia"><a href="/libri/l-eredita-dell-impero-cronache-del-figlio-del-pianto/"><img src="/copertine/mini/l-eredita-dell-impero-cronache-del-figlio-del-pianto.jpg" alt="" loading="lazy" decoding="async"><div class="t">L&#x27;Eredità dell&#x27;Impero - Cronache del figlio del pianto</div><div class="a">G. B. Nefe</div></a><a href="/libri/l-inespugnabile-fortezza-degli-ingranaggi-le-cronache-di-wahrkanzell-vol-ii/"><img src="/copertine/mini/l-inespugnabile-fortezza-degli-ingranaggi-le-cronache-di-wahrkanzell-vol-ii.jpg" alt="" loading="lazy" decoding="async"><div class="t">L&#x27;Inespugnabile Fortezza degli Ingranaggi - Le Cronache di Wahrkanzell, vol. II</div><div class="a">Erisia von Wahrkanzell</div></a><a href="/libri/l-ombra-di-hastlevain/"><img src="/copertine/mini/l-ombra-di-hastlevain.jpg" alt="" loading="lazy" decoding="async"><div class="t">L&#x27;Ombra di Hastlevain</div><div class="a">Elena Gomez</div></a><a href="/libri/la-caduta-di-niham-i-guardiani-della-lacrima/"><img src="/copertine/mini/la-caduta-di-niham-i-guardiani-della-lacrima.jpg" alt="" loading="lazy" decoding="async"><div class="t">La caduta di Niham – I guardiani della Lacrima</div><div class="a">Andrea Bonfanti</div></a></div></section>
 </main>
 
 <footer>

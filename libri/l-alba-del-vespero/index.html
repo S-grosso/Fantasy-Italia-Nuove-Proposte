@@ -83,6 +83,20 @@
   /* Negli articoli la riga sta fra la data e il testo: serve aria sotto. */
   .articolo .condividi{margin:0 0 20px}
   .articolo .nota{margin:-10px 0 20px}
+
+  .correlati{margin-top:22px}
+  .correlati h2{font-size:16px;margin:0 0 10px;color:var(--muted);font-weight:600}
+  .correlati h2 + .griglia + h2{margin-top:20px}
+  .griglia{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .griglia a{display:block;background:#10121a;border:1px solid var(--border);border-radius:10px;padding:8px;
+             color:var(--ink);text-decoration:none}
+  .griglia a:hover{border-color:var(--accent)}
+  .griglia img,.griglia .vuota{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;
+             background:#080a0f;border:1px solid var(--border)}
+  .griglia .t{font-size:13px;font-weight:600;line-height:1.3;margin-top:7px;
+             display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .griglia .a{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media (max-width:640px){ .griglia{grid-template-columns:repeat(2,minmax(0,1fr))} }
 </style>
 </head>
 <body>
@@ -94,7 +108,7 @@
 <main>
   <article>
     <div class="head">
-      <img class="cover" src="https://nncnhlbaqnfqtjwembii.supabase.co/storage/v1/object/public/copertine/l-alba-del-vespero.jpg" alt="Copertina di L&#x27;alba del Vespero" loading="eager">
+      <img class="cover" src="/copertine/media/l-alba-del-vespero.jpg" alt="Copertina di L&#x27;alba del Vespero" loading="eager">
       <div>
         <h1>L&#x27;alba del Vespero</h1>
         <div class="by">Alessandro Del Gaudio • PubMe • 2024</div>
@@ -167,6 +181,7 @@ I loro destini si intrecceranno in un crescendo di colpi di scena, lungo le stra
 })();
 </script>
   </article>
+  <section class="correlati"><h2>Altri libri di Alessandro Del Gaudio</h2><div class="griglia"><a href="/libri/lo-specchio-dell-anima/"><img src="/copertine/mini/lo-specchio-dell-anima.jpg" alt="" loading="lazy" decoding="async"><div class="t">Lo Specchio dell&#x27;Anima</div><div class="a">Alessandro Del Gaudio</div></a><a href="/libri/trappola-di-filigrana/"><img src="/copertine/mini/trappola-di-filigrana.jpg" alt="" loading="lazy" decoding="async"><div class="t">Trappola di Filigrana</div><div class="a">Alessandro Del Gaudio</div></a><a href="/libri/ambra-marea/"><img src="/copertine/mini/ambra-marea.jpg" alt="" loading="lazy" decoding="async"><div class="t">Ambra Marea</div><div class="a">Alessandro Del Gaudio</div></a><a href="/libri/aurora-d-inverno/"><img src="/copertine/mini/aurora-d-inverno.jpg" alt="" loading="lazy" decoding="async"><div class="t">Aurora d&#x27;Inverno</div><div class="a">Alessandro Del Gaudio</div></a></div><h2>Altri titoli dark fantasy</h2><div class="griglia"><a href="/libri/l-ora-dei-dannati-l-abisso/"><img src="/copertine/mini/l-ora-dei-dannati-l-abisso.jpg" alt="" loading="lazy" decoding="async"><div class="t">L&#x27;ora dei dannati. L&#x27;abisso</div><div class="a">Luca Tarenzi</div></a><a href="/libri/l-ora-dei-dannati-la-guerra/"><img src="/copertine/mini/l-ora-dei-dannati-la-guerra.jpg" alt="" loading="lazy" decoding="async"><div class="t">L&#x27;ora dei dannati. La guerra</div><div class="a">Luca Tarenzi</div></a><a href="/libri/l-ora-dei-dannati-la-montagna/"><img src="/copertine/mini/l-ora-dei-dannati-la-montagna.jpg" alt="" loading="lazy" decoding="async"><div class="t">L&#x27;ora dei dannati. La montagna</div><div class="a">Luca Tarenzi</div></a><a href="/libri/l-ultimo-dei-cento/"><img src="/copertine/mini/l-ultimo-dei-cento.jpg" alt="" loading="lazy" decoding="async"><div class="t">L&#x27;ultimo dei cento</div><div class="a">R. F. Obsydios</div></a></div></section>
 </main>
 
 <footer>

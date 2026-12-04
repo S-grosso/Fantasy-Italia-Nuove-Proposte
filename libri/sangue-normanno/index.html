@@ -83,6 +83,20 @@
   /* Negli articoli la riga sta fra la data e il testo: serve aria sotto. */
   .articolo .condividi{margin:0 0 20px}
   .articolo .nota{margin:-10px 0 20px}
+
+  .correlati{margin-top:22px}
+  .correlati h2{font-size:16px;margin:0 0 10px;color:var(--muted);font-weight:600}
+  .correlati h2 + .griglia + h2{margin-top:20px}
+  .griglia{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .griglia a{display:block;background:#10121a;border:1px solid var(--border);border-radius:10px;padding:8px;
+             color:var(--ink);text-decoration:none}
+  .griglia a:hover{border-color:var(--accent)}
+  .griglia img,.griglia .vuota{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;
+             background:#080a0f;border:1px solid var(--border)}
+  .griglia .t{font-size:13px;font-weight:600;line-height:1.3;margin-top:7px;
+             display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .griglia .a{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media (max-width:640px){ .griglia{grid-template-columns:repeat(2,minmax(0,1fr))} }
 </style>
 </head>
 <body>
@@ -94,7 +108,7 @@
 <main>
   <article>
     <div class="head">
-      <img class="cover" src="https://nncnhlbaqnfqtjwembii.supabase.co/storage/v1/object/public/copertine/sangue-normanno.jpg" alt="Copertina di Sangue normanno" loading="eager">
+      <img class="cover" src="/copertine/media/sangue-normanno.jpg" alt="Copertina di Sangue normanno" loading="eager">
       <div>
         <h1>Sangue normanno</h1>
         <div class="by">Giovanni D&#x27;Angelo • Spirito Libero Edizioni • 2024</div>
@@ -171,6 +185,7 @@ Un antico diario, il cui contenuto va protetto a ogni costo, cela un mistero pri
 })();
 </script>
   </article>
+  <section class="correlati"><h2>Potrebbero interessarti</h2><div class="griglia"><a href="/libri/shadow-people/"><img src="/copertine/mini/shadow-people.jpg" alt="" loading="lazy" decoding="async"><div class="t">Shadow People</div><div class="a">Therry Romano</div></a><a href="/libri/spire-e-radici/"><img src="/copertine/mini/spire-e-radici.jpg" alt="" loading="lazy" decoding="async"><div class="t">Spire e radici</div><div class="a">Erika Poderi</div></a><a href="/libri/vox-noctis-la-notte-ha-mille-voci/"><img src="/copertine/mini/vox-noctis-la-notte-ha-mille-voci.jpg" alt="" loading="lazy" decoding="async"><div class="t">Vox Noctis: La notte ha mille voci</div><div class="a">Fanny Creations</div></a><a href="/libri/a-study-of-magic-caos-a-baker-street/"><img src="/copertine/mini/a-study-of-magic-caos-a-baker-street.jpg" alt="" loading="lazy" decoding="async"><div class="t">A Study of Magic: Caos a Baker Street</div><div class="a">Felicity S. Forest</div></a></div></section>
 </main>
 
 <footer>

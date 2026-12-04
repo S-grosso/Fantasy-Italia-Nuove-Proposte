@@ -83,6 +83,20 @@
   /* Negli articoli la riga sta fra la data e il testo: serve aria sotto. */
   .articolo .condividi{margin:0 0 20px}
   .articolo .nota{margin:-10px 0 20px}
+
+  .correlati{margin-top:22px}
+  .correlati h2{font-size:16px;margin:0 0 10px;color:var(--muted);font-weight:600}
+  .correlati h2 + .griglia + h2{margin-top:20px}
+  .griglia{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .griglia a{display:block;background:#10121a;border:1px solid var(--border);border-radius:10px;padding:8px;
+             color:var(--ink);text-decoration:none}
+  .griglia a:hover{border-color:var(--accent)}
+  .griglia img,.griglia .vuota{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;
+             background:#080a0f;border:1px solid var(--border)}
+  .griglia .t{font-size:13px;font-weight:600;line-height:1.3;margin-top:7px;
+             display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .griglia .a{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media (max-width:640px){ .griglia{grid-template-columns:repeat(2,minmax(0,1fr))} }
 </style>
 </head>
 <body>
@@ -94,7 +108,7 @@
 <main>
   <article>
     <div class="head">
-      <img class="cover" src="https://nncnhlbaqnfqtjwembii.supabase.co/storage/v1/object/public/copertine/forgotten-love.jpg" alt="Copertina di Forgotten Love" loading="eager">
+      <img class="cover" src="/copertine/media/forgotten-love.jpg" alt="Copertina di Forgotten Love" loading="eager">
       <div>
         <h1>Forgotten Love</h1>
         <div class="by">Dante • Independently published • 2026</div>
@@ -166,6 +180,7 @@ Il suo cammino lo porterà fuori dalle mura di Gaahard, dove dovrà affrontare l
 })();
 </script>
   </article>
+  <section class="correlati"><h2>Altri titoli epic fantasy</h2><div class="griglia"><a href="/libri/gli-eroi-perduti-la-saga-completa/"><img src="/copertine/mini/gli-eroi-perduti-la-saga-completa.jpg" alt="" loading="lazy" decoding="async"><div class="t">Gli eroi perduti. La saga completa</div><div class="a">Simone Laudiero</div></a><a href="/libri/il-destino-delle-tre-vie-lirth-i-racconti-di-anderloch-vol-i/"><img src="/copertine/mini/il-destino-delle-tre-vie-lirth-i-racconti-di-anderloch-vol-i.jpg" alt="" loading="lazy" decoding="async"><div class="t">Il Destino delle Tre Vie: Lirth - I Racconti di Anderloch, vol. I</div><div class="a">Gianandrea Barinotti</div></a><a href="/libri/il-guardiano-e-la-bambina/"><img src="/copertine/mini/il-guardiano-e-la-bambina.jpg" alt="" loading="lazy" decoding="async"><div class="t">Il guardiano e la bambina</div><div class="a">Vittorio Larovere</div></a><a href="/libri/il-mago-di-erkham/"><img src="/copertine/mini/il-mago-di-erkham.jpg" alt="" loading="lazy" decoding="async"><div class="t">Il Mago di Erkham, vol. I</div><div class="a">Eliana Crescenzo</div></a></div></section>
 </main>
 
 <footer>

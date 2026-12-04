@@ -83,6 +83,20 @@
   /* Negli articoli la riga sta fra la data e il testo: serve aria sotto. */
   .articolo .condividi{margin:0 0 20px}
   .articolo .nota{margin:-10px 0 20px}
+
+  .correlati{margin-top:22px}
+  .correlati h2{font-size:16px;margin:0 0 10px;color:var(--muted);font-weight:600}
+  .correlati h2 + .griglia + h2{margin-top:20px}
+  .griglia{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .griglia a{display:block;background:#10121a;border:1px solid var(--border);border-radius:10px;padding:8px;
+             color:var(--ink);text-decoration:none}
+  .griglia a:hover{border-color:var(--accent)}
+  .griglia img,.griglia .vuota{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;
+             background:#080a0f;border:1px solid var(--border)}
+  .griglia .t{font-size:13px;font-weight:600;line-height:1.3;margin-top:7px;
+             display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .griglia .a{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media (max-width:640px){ .griglia{grid-template-columns:repeat(2,minmax(0,1fr))} }
 </style>
 </head>
 <body>
@@ -94,7 +108,7 @@
 <main>
   <article>
     <div class="head">
-      <img class="cover" src="https://nncnhlbaqnfqtjwembii.supabase.co/storage/v1/object/public/copertine/polvere-al-vento.jpg" alt="Copertina di Polvere al vento" loading="eager">
+      <img class="cover" src="/copertine/media/polvere-al-vento.jpg" alt="Copertina di Polvere al vento" loading="eager">
       <div>
         <h1>Polvere al vento</h1>
         <div class="by">Irene Grazzini • Delos Digital • 2023</div>
@@ -167,6 +181,7 @@ Nella città di Ghesantros altri si uniscono alla loro missione: il cavaliere de
 })();
 </script>
   </article>
+  <section class="correlati"><h2>Altri titoli epic fantasy</h2><div class="griglia"><a href="/libri/sette-apprendisti-per-la-torre-di-ghiaccio/"><img src="/copertine/mini/sette-apprendisti-per-la-torre-di-ghiaccio.jpg" alt="" loading="lazy" decoding="async"><div class="t">Sette apprendisti per la Torre di ghiaccio</div><div class="a">Andrea Tessaro</div></a><a href="/libri/sonata-per-la-morte-di-un-dio/"><img src="/copertine/mini/sonata-per-la-morte-di-un-dio.jpg" alt="" loading="lazy" decoding="async"><div class="t">Sonata per la morte di un dio</div><div class="a">Giacomo Arzani</div></a><a href="/libri/angelo-acquatico-la-stirpe-caduta-parte-prima/"><img src="/copertine/mini/angelo-acquatico-la-stirpe-caduta-parte-prima.jpg" alt="" loading="lazy" decoding="async"><div class="t">Angelo Acquatico - La stirpe caduta, parte prima</div><div class="a">Arianna Vignola</div></a><a href="/libri/arhos-l-acqua-e-l-ombra/"><img src="/copertine/mini/arhos-l-acqua-e-l-ombra.jpg" alt="" loading="lazy" decoding="async"><div class="t">Arhos. L&#x27;acqua e l&#x27;ombra</div><div class="a">Cecilia Randall</div></a></div></section>
 </main>
 
 <footer>

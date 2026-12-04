@@ -83,6 +83,20 @@
   /* Negli articoli la riga sta fra la data e il testo: serve aria sotto. */
   .articolo .condividi{margin:0 0 20px}
   .articolo .nota{margin:-10px 0 20px}
+
+  .correlati{margin-top:22px}
+  .correlati h2{font-size:16px;margin:0 0 10px;color:var(--muted);font-weight:600}
+  .correlati h2 + .griglia + h2{margin-top:20px}
+  .griglia{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .griglia a{display:block;background:#10121a;border:1px solid var(--border);border-radius:10px;padding:8px;
+             color:var(--ink);text-decoration:none}
+  .griglia a:hover{border-color:var(--accent)}
+  .griglia img,.griglia .vuota{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;
+             background:#080a0f;border:1px solid var(--border)}
+  .griglia .t{font-size:13px;font-weight:600;line-height:1.3;margin-top:7px;
+             display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .griglia .a{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media (max-width:640px){ .griglia{grid-template-columns:repeat(2,minmax(0,1fr))} }
 </style>
 </head>
 <body>
@@ -94,7 +108,7 @@
 <main>
   <article>
     <div class="head">
-      <img class="cover" src="https://nncnhlbaqnfqtjwembii.supabase.co/storage/v1/object/public/copertine/dark-ballad-le-squadre-della-morte.jpg" alt="Copertina di Dark ballad. Le squadre della morte" loading="eager">
+      <img class="cover" src="/copertine/media/dark-ballad-le-squadre-della-morte.jpg" alt="Copertina di Dark ballad. Le squadre della morte" loading="eager">
       <div>
         <h1>Dark ballad. Le squadre della morte</h1>
         <div class="by">Ivan Rocca • Spirito Libero Edizioni • 2025</div>
@@ -167,6 +181,7 @@ In alto i calici per il Cuore del Male, che suonino i tamburi di guerra! E che n
 })();
 </script>
   </article>
+  <section class="correlati"><h2>Altri libri di Ivan Rocca</h2><div class="griglia"><a href="/libri/dark-ballad-i-cavalieri-di-luxar/"><img src="/copertine/mini/dark-ballad-i-cavalieri-di-luxar.jpg" alt="" loading="lazy" decoding="async"><div class="t">Dark ballad. I Cavalieri di Luxar</div><div class="a">Ivan Rocca</div></a></div><h2>Altri titoli epic fantasy</h2><div class="griglia"><a href="/libri/eolas-il-corallo-perduto-di-ippodresia/"><img src="/copertine/mini/eolas-il-corallo-perduto-di-ippodresia.jpg" alt="" loading="lazy" decoding="async"><div class="t">Eolas - Il Corallo perduto di Ippodresia</div><div class="a">Martina Schiavo</div></a><a href="/libri/eredi-di-angisi-la-stella-purpurea/"><img src="/copertine/mini/eredi-di-angisi-la-stella-purpurea.jpg" alt="" loading="lazy" decoding="async"><div class="t">Eredi di Angisi: La Stella Purpurea</div><div class="a">Julia Writes</div></a><a href="/libri/falange-dei-sogni/"><img src="/copertine/mini/falange-dei-sogni.jpg" alt="" loading="lazy" decoding="async"><div class="t">Falange dei sogni</div><div class="a">Damiano Lotto</div></a><a href="/libri/forgotten-love/"><img src="/copertine/mini/forgotten-love.jpg" alt="" loading="lazy" decoding="async"><div class="t">Forgotten Love</div><div class="a">Dante</div></a></div></section>
 </main>
 
 <footer>

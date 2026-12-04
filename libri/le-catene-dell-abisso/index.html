@@ -83,6 +83,20 @@
   /* Negli articoli la riga sta fra la data e il testo: serve aria sotto. */
   .articolo .condividi{margin:0 0 20px}
   .articolo .nota{margin:-10px 0 20px}
+
+  .correlati{margin-top:22px}
+  .correlati h2{font-size:16px;margin:0 0 10px;color:var(--muted);font-weight:600}
+  .correlati h2 + .griglia + h2{margin-top:20px}
+  .griglia{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .griglia a{display:block;background:#10121a;border:1px solid var(--border);border-radius:10px;padding:8px;
+             color:var(--ink);text-decoration:none}
+  .griglia a:hover{border-color:var(--accent)}
+  .griglia img,.griglia .vuota{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;
+             background:#080a0f;border:1px solid var(--border)}
+  .griglia .t{font-size:13px;font-weight:600;line-height:1.3;margin-top:7px;
+             display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .griglia .a{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media (max-width:640px){ .griglia{grid-template-columns:repeat(2,minmax(0,1fr))} }
 </style>
 </head>
 <body>
@@ -94,7 +108,7 @@
 <main>
   <article>
     <div class="head">
-      <img class="cover" src="https://nncnhlbaqnfqtjwembii.supabase.co/storage/v1/object/public/copertine/le-catene-dell-abisso.jpg" alt="Copertina di Le Catene dell&#x27;Abisso" loading="eager">
+      <img class="cover" src="/copertine/media/le-catene-dell-abisso.jpg" alt="Copertina di Le Catene dell&#x27;Abisso" loading="eager">
       <div>
         <h1>Le Catene dell&#x27;Abisso</h1>
         <div class="by">Erisia von Wahrkanzell • Independently published • 2026</div>
@@ -167,6 +181,7 @@ Xander, destinato a trasformarsi in Belzebù, il Duca infernale della gola, è r
 })();
 </script>
   </article>
+  <section class="correlati"><h2>Altri libri di Erisia von Wahrkanzell</h2><div class="griglia"><a href="/libri/l-inespugnabile-fortezza-degli-ingranaggi-le-cronache-di-wahrkanzell-vol-ii/"><img src="/copertine/mini/l-inespugnabile-fortezza-degli-ingranaggi-le-cronache-di-wahrkanzell-vol-ii.jpg" alt="" loading="lazy" decoding="async"><div class="t">L&#x27;Inespugnabile Fortezza degli Ingranaggi - Le Cronache di Wahrkanzell, vol. II</div><div class="a">Erisia von Wahrkanzell</div></a><a href="/libri/la-leggendaria-foresta-di-smeraldo-le-cronache-di-wahrkanzell-vol-i/"><img src="/copertine/mini/la-leggendaria-foresta-di-smeraldo-le-cronache-di-wahrkanzell-vol-i.jpg" alt="" loading="lazy" decoding="async"><div class="t">La Leggendaria Foresta di Smeraldo - Le Cronache di Wahrkanzell, vol. I</div><div class="a">Erisia von Wahrkanzell</div></a></div><h2>Altri titoli romantasy</h2><div class="griglia"><a href="/libri/le-cronache-di-fuoco-e-sangue-il-serpente-e-il-drago/"><img src="/copertine/mini/le-cronache-di-fuoco-e-sangue-il-serpente-e-il-drago.jpg" alt="" loading="lazy" decoding="async"><div class="t">Le cronache di Fuoco e Sangue. Il serpente e il drago</div><div class="a">Camilla Morandini</div></a><a href="/libri/le-nozze-d-ossa/"><img src="/copertine/mini/le-nozze-d-ossa.jpg" alt="" loading="lazy" decoding="async"><div class="t">Le nozze d&#x27;ossa</div><div class="a">Gea Petrini</div></a><a href="/libri/manuale-sentimentale-per-streghe-e-cavalieri/"><img src="/copertine/mini/manuale-sentimentale-per-streghe-e-cavalieri.jpg" alt="" loading="lazy" decoding="async"><div class="t">Manuale sentimentale per streghe e cavalieri</div><div class="a">Monica Brizzi</div></a><a href="/libri/musubi-l-unione-immortale/"><img src="/copertine/mini/musubi-l-unione-immortale.jpg" alt="" loading="lazy" decoding="async"><div class="t">Musubi - L&#x27;Unione Immortale</div><div class="a">Agnese Naselli</div></a></div></section>
 </main>
 
 <footer>

@@ -83,6 +83,20 @@
   /* Negli articoli la riga sta fra la data e il testo: serve aria sotto. */
   .articolo .condividi{margin:0 0 20px}
   .articolo .nota{margin:-10px 0 20px}
+
+  .correlati{margin-top:22px}
+  .correlati h2{font-size:16px;margin:0 0 10px;color:var(--muted);font-weight:600}
+  .correlati h2 + .griglia + h2{margin-top:20px}
+  .griglia{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .griglia a{display:block;background:#10121a;border:1px solid var(--border);border-radius:10px;padding:8px;
+             color:var(--ink);text-decoration:none}
+  .griglia a:hover{border-color:var(--accent)}
+  .griglia img,.griglia .vuota{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;
+             background:#080a0f;border:1px solid var(--border)}
+  .griglia .t{font-size:13px;font-weight:600;line-height:1.3;margin-top:7px;
+             display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .griglia .a{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media (max-width:640px){ .griglia{grid-template-columns:repeat(2,minmax(0,1fr))} }
 </style>
 </head>
 <body>
@@ -94,7 +108,7 @@
 <main>
   <article>
     <div class="head">
-      <img class="cover" src="https://nncnhlbaqnfqtjwembii.supabase.co/storage/v1/object/public/copertine/la-stirpe-delle-ossa.jpg" alt="Copertina di La stirpe delle ossa" loading="eager">
+      <img class="cover" src="/copertine/media/la-stirpe-delle-ossa.jpg" alt="Copertina di La stirpe delle ossa" loading="eager">
       <div>
         <h1>La stirpe delle ossa</h1>
         <div class="by">Lorenzo Manara • Acheron Books • 2022</div>
@@ -165,6 +179,7 @@ Riccardo è costretto a scendere in battaglia contro un nemico soverchiante, sen
 })();
 </script>
   </article>
+  <section class="correlati"><h2>Altri libri di Lorenzo Manara</h2><div class="griglia"><a href="/libri/il-flagello-degli-eretici/"><img src="/copertine/mini/il-flagello-degli-eretici.jpg" alt="" loading="lazy" decoding="async"><div class="t">Il flagello degli eretici</div><div class="a">Lorenzo Manara</div></a><a href="/libri/la-canzone-dei-morti/"><img src="/copertine/mini/la-canzone-dei-morti.jpg" alt="" loading="lazy" decoding="async"><div class="t">La canzone dei morti</div><div class="a">Lorenzo Manara</div></a></div><h2>Altri titoli dark fantasy</h2><div class="griglia"><a href="/libri/le-cronache-dell-ematista/"><img src="/copertine/mini/le-cronache-dell-ematista.jpg" alt="" loading="lazy" decoding="async"><div class="t">Le Cronache dell&#x27;Ematista</div><div class="a">Andy Lee Simmons</div></a><a href="/libri/le-litanie-della-carne-vol-i-la-corona-dei-senza-nome/"><img src="/copertine/mini/le-litanie-della-carne-vol-i-la-corona-dei-senza-nome.jpg" alt="" loading="lazy" decoding="async"><div class="t">Le litanie della carne, vol. I - La corona dei senza nome</div><div class="a">Claudia Mati</div></a><a href="/libri/le-notti-di-cliffmouth-luci-verdi-dall-inferno/"><img src="/copertine/mini/le-notti-di-cliffmouth-luci-verdi-dall-inferno.jpg" alt="" loading="lazy" decoding="async"><div class="t">Le Notti di Cliffmouth: Luci Verdi dall&#x27;Inferno</div><div class="a">Mattia Manfredonia</div></a><a href="/libri/neviski-la-maledizione-del-lago-traminass/"><img src="/copertine/mini/neviski-la-maledizione-del-lago-traminass.jpg" alt="" loading="lazy" decoding="async"><div class="t">Nèviski - La maledizione del lago Traminass</div><div class="a">Sonia Giulietti</div></a></div></section>
 </main>
 
 <footer>

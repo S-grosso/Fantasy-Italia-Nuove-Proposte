@@ -83,6 +83,20 @@
   /* Negli articoli la riga sta fra la data e il testo: serve aria sotto. */
   .articolo .condividi{margin:0 0 20px}
   .articolo .nota{margin:-10px 0 20px}
+
+  .correlati{margin-top:22px}
+  .correlati h2{font-size:16px;margin:0 0 10px;color:var(--muted);font-weight:600}
+  .correlati h2 + .griglia + h2{margin-top:20px}
+  .griglia{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .griglia a{display:block;background:#10121a;border:1px solid var(--border);border-radius:10px;padding:8px;
+             color:var(--ink);text-decoration:none}
+  .griglia a:hover{border-color:var(--accent)}
+  .griglia img,.griglia .vuota{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;
+             background:#080a0f;border:1px solid var(--border)}
+  .griglia .t{font-size:13px;font-weight:600;line-height:1.3;margin-top:7px;
+             display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .griglia .a{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media (max-width:640px){ .griglia{grid-template-columns:repeat(2,minmax(0,1fr))} }
 </style>
 </head>
 <body>
@@ -94,7 +108,7 @@
 <main>
   <article>
     <div class="head">
-      <img class="cover" src="https://nncnhlbaqnfqtjwembii.supabase.co/storage/v1/object/public/copertine/il-falco-di-balavat-the-awakened-trilogy-vol-i.jpg" alt="Copertina di Il falco di Balavat  - The Awakened Trilogy, vol. II" loading="eager">
+      <img class="cover" src="/copertine/media/il-falco-di-balavat-the-awakened-trilogy-vol-i.jpg" alt="Copertina di Il falco di Balavat  - The Awakened Trilogy, vol. II" loading="eager">
       <div>
         <h1>Il falco di Balavat  - The Awakened Trilogy, vol. II</h1>
         <div class="by">Francesca Zuccato • Triskell Edizioni • 2026</div>
@@ -166,6 +180,7 @@ Costretti a collaborare controvoglia, i due protagonisti dovranno districarsi in
 })();
 </script>
   </article>
+  <section class="correlati"><h2>Altri libri di Francesca Zuccato</h2><div class="griglia"><a href="/libri/la-voce-di-balavat/"><img src="/copertine/mini/la-voce-di-balavat.jpg" alt="" loading="lazy" decoding="async"><div class="t">La voce di Balavat - The Awakened Trilogy, vol. I</div><div class="a">Francesca Zuccato</div></a></div><h2>Altri titoli low fantasy</h2><div class="griglia"><a href="/libri/il-profumo-del-fiore-di-pruno-storia-di-mei-vol-i/"><img src="/copertine/mini/il-profumo-del-fiore-di-pruno-storia-di-mei-vol-i.jpg" alt="" loading="lazy" decoding="async"><div class="t">Il profumo del fiore di pruno - Storia di Mei</div><div class="a">Giulia Licciardello</div></a><a href="/libri/il-regno-delle-menzogne-l-erede-volume-i/"><img src="/copertine/mini/il-regno-delle-menzogne-l-erede-volume-i.jpg" alt="" loading="lazy" decoding="async"><div class="t">Il regno delle menzogne - L’erede - Volume I</div><div class="a">L.A. Core</div></a><a href="/libri/il-segno-dell-ombra/"><img src="/copertine/mini/il-segno-dell-ombra.jpg" alt="" loading="lazy" decoding="async"><div class="t">Il segno dell&#x27;Ombra</div><div class="a">Elisabetta Rizzi</div></a><a href="/libri/la-gilda-di-wagham-libro-i/"><img src="/copertine/mini/la-gilda-di-wagham-libro-i.jpg" alt="" loading="lazy" decoding="async"><div class="t">La Gilda di Wagham - Libro I</div><div class="a">Paolo Ferrante</div></a></div></section>
 </main>
 
 <footer>

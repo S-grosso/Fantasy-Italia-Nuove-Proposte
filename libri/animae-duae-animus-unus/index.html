@@ -83,6 +83,20 @@
   /* Negli articoli la riga sta fra la data e il testo: serve aria sotto. */
   .articolo .condividi{margin:0 0 20px}
   .articolo .nota{margin:-10px 0 20px}
+
+  .correlati{margin-top:22px}
+  .correlati h2{font-size:16px;margin:0 0 10px;color:var(--muted);font-weight:600}
+  .correlati h2 + .griglia + h2{margin-top:20px}
+  .griglia{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .griglia a{display:block;background:#10121a;border:1px solid var(--border);border-radius:10px;padding:8px;
+             color:var(--ink);text-decoration:none}
+  .griglia a:hover{border-color:var(--accent)}
+  .griglia img,.griglia .vuota{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;
+             background:#080a0f;border:1px solid var(--border)}
+  .griglia .t{font-size:13px;font-weight:600;line-height:1.3;margin-top:7px;
+             display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .griglia .a{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media (max-width:640px){ .griglia{grid-template-columns:repeat(2,minmax(0,1fr))} }
 </style>
 </head>
 <body>
@@ -94,7 +108,7 @@
 <main>
   <article>
     <div class="head">
-      <img class="cover" src="https://nncnhlbaqnfqtjwembii.supabase.co/storage/v1/object/public/copertine/animae-duae-animus-unus.jpg" alt="Copertina di Animae duae, animus unus" loading="eager">
+      <img class="cover" src="/copertine/media/animae-duae-animus-unus.jpg" alt="Copertina di Animae duae, animus unus" loading="eager">
       <div>
         <h1>Animae duae, animus unus</h1>
         <div class="by">Chiara Saccuta • Lumien • 2025</div>
@@ -171,6 +185,7 @@ Nessuna delle loro scelte sarà presa a cuor leggero, perché le conseguenze pot
 })();
 </script>
   </article>
+  <section class="correlati"><h2>Altri libri di Chiara Saccuta</h2><div class="griglia"><a href="/libri/per-aspera-ad-astra/"><img src="/copertine/mini/per-aspera-ad-astra.jpg" alt="" loading="lazy" decoding="async"><div class="t">Per aspera ad astra</div><div class="a">Chiara Saccuta</div></a><a href="/libri/post-fata-resurgo/"><img src="/copertine/mini/post-fata-resurgo.jpg" alt="" loading="lazy" decoding="async"><div class="t">Post fata resurgo</div><div class="a">Chiara Saccuta</div></a></div><h2>Altri titoli romantasy</h2><div class="griglia"><a href="/libri/bound-by-a-crimson-fate/"><img src="/copertine/mini/bound-by-a-crimson-fate.jpg" alt="" loading="lazy" decoding="async"><div class="t">Bound by a crimson fate</div><div class="a">Laura Stan</div></a><a href="/libri/cio-che-resta-delle-tenebre-loki-e-sigyn-inganno-e-fedelta/"><img src="/copertine/mini/cio-che-resta-delle-tenebre-loki-e-sigyn-inganno-e-fedelta.jpg" alt="" loading="lazy" decoding="async"><div class="t">Ciò che resta delle tenebre. Loki e Sigyn: inganno e fedeltà</div><div class="a">Claudia D&#x27;Auria</div></a><a href="/libri/dalla-morte-e-dalla-vendetta/"><img src="/copertine/mini/dalla-morte-e-dalla-vendetta.jpg" alt="" loading="lazy" decoding="async"><div class="t">Dalla morte e dalla vendetta</div><div class="a">Greta Cipriano</div></a><a href="/libri/fire-and-redemption-il-mito-di-eros-e-psiche/"><img src="/copertine/mini/fire-and-redemption-il-mito-di-eros-e-psiche.jpg" alt="" loading="lazy" decoding="async"><div class="t">Fire and redemption - Il mito di Eros e Psiche</div><div class="a">Federica Caglioni</div></a></div></section>
 </main>
 
 <footer>
