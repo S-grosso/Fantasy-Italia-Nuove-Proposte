@@ -448,6 +448,14 @@ def schema_libro(b):
     return json.dumps(dati, ensure_ascii=False, indent=2).replace("<", "\\u003C")
 
 
+# Manifest e icone, uguali in tutte le pagine pubbliche (vedi scripts/icone.py):
+# senza, Chrome per Android crea le scorciatoie con una lettera su fondo grigio.
+ICONE_TESTA = """<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">"""
+
+
 # Quante copertine per riga in fondo alla scheda.
 CORRELATI = 4
 
@@ -636,6 +644,7 @@ def pagina_libro(b, libri=None):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{ICONE_TESTA}
 <title>{e(titolo_pagina)}</title>
 <meta name="description" content="{e(descrizione)}">
 <meta name="robots" content="index, follow, max-image-preview:large">
@@ -703,6 +712,7 @@ def pagina_indice(libri):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{ICONE_TESTA}
 <title>Tutte le schede | {e(NOME_SITO)}</title>
 <meta name="description" content="Elenco completo delle schede del catalogo: {len(libri)} titoli di narrativa fantasy italiana.">
 <meta name="robots" content="index, follow">
@@ -772,6 +782,7 @@ def pagina_articolo(a):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{ICONE_TESTA}
 <title>{e(titolo)} | {e(NOME_SITO)}</title>
 <meta name="description" content="{e(descrizione)}">
 <meta name="robots" content="index, follow, max-image-preview:large">
@@ -834,6 +845,7 @@ def pagina_indice_articoli(articoli):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+{ICONE_TESTA}
 <title>Articoli | {e(NOME_SITO)}</title>
 <meta name="description" content="Articoli, guide e approfondimenti sulla narrativa fantasy italiana contemporanea.">
 <meta name="robots" content="index, follow">

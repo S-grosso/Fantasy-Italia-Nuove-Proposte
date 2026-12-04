@@ -165,8 +165,12 @@ Verificato in locale: la home carica il catalogo, i tab pubblici funzionano, nes
 
 Da tenere d'occhio: `ubuntu-latest` passa a Ubuntu 26 dal 19 ottobre 2026. La prima esecuzione dopo questo aggiornamento va guardata, perché è la prima con le action nuove.
 
-### 4.11 PWA lasciata a metà
-`manifest.webmanifest`, `offline.html` e le quattro icone maskable sono nel repository, ma **nessuna pagina collega il manifest** e non esiste un service worker. Oggi sono peso morto: o si completa l'installazione su telefono (che per un catalogo consultato di rado rende poco), o si tolgono. Decidere, non lasciare a metà.
+### 4.11 PWA lasciata a metà — icona e manifest sistemati
+`manifest.webmanifest`, `offline.html` e le quattro icone maskable erano nel repository, ma **nessuna pagina collegava il manifest** e non c'era una favicon: creando una scorciatoia da Chrome per Android usciva una "F" bianca su fondo grigio.
+
+- [x] **Icona nuova** (4 dicembre 2026): spada avvolta da una spirale di fiamme incrociata con una penna d'oca, in un cerchio magico appena accennato su un cielo notturno blu-viola. Il disegno è l'SVG dentro `scripts/icone.py` (copia in `icona.svg`); lo script lo converte in PNG con Edge o Chrome senza finestra, già presenti su Windows, e scrive `icon-192/512.png` (purpose `any`, riquadro arrotondato), `maskable-192/512.png` (a tutto campo, disegno dentro il cerchio sicuro), `apple-touch-icon.png` e `favicon.ico`. Per cambiarla si cambia l'SVG e si rilancia lo script. Una prima versione (libro aperto con segnalibro tricolore) è stata scartata il giorno stesso: poco fantasy.
+- [x] **Collegamenti**: manifest, favicon e icona per iPhone nella testa di `index.html`, `legal.html`, `404.html` e di tutte le pagine generate (`ICONE_TESTA` in `genera_pagine.py`). Manifest rivisto: `start_url` e `id` su `/` (prima `./index.html`, l'indirizzo doppione), icone `any` e `maskable` separate, niente blocco dell'orientamento.
+- [ ] Resta senza service worker, quindi senza funzionamento offline: `offline.html` non è usata. Per un catalogo consultato di rado non vale la complicazione (e un service worker sbagliato serve pagine vecchie). Se non serve, `offline.html` si può togliere.
 
 ### 4.12 Il backup del catalogo segue solo lo Scout
 `data/catalogo.json` lo riscrive `scout.py`, quindi si aggiorna una volta a settimana: fra un lunedì e l'altro è indietro rispetto alle approvazioni fatte in moderazione (il 20 settembre aveva 52 titoli con le copertine vecchie contro 53 schede già migrate). Non è un guasto — si allinea da solo al giro dopo — ma se serve davvero come copia di sicurezza vale la pena riscriverlo anche da `pagine.yml`, che gira ogni sei ore e i dati approvati li legge già.
