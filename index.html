@@ -166,6 +166,19 @@
   .dlg-dati{margin-top:10px;font-size:13px;display:grid;gap:3px}
   .dlg-desc{margin-top:16px;line-height:1.6;white-space:pre-wrap}
   .dlg-actions{flex-wrap:wrap}
+  /* Altri libri in fondo alla scheda: stesse misure della pagina statica. */
+  .dlg-correlati{margin-top:20px;border-top:1px solid var(--border);padding-top:14px}
+  .dlg-correlati h3{font-size:15px;margin:0 0 10px;color:var(--muted);font-weight:600}
+  .dlg-correlati .griglia-correlati + h3{margin-top:18px}
+  .griglia-correlati{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .griglia-correlati a{display:block;background:#0d0f16;border:1px solid var(--border);border-radius:10px;padding:7px;
+                       color:var(--ink);text-decoration:none}
+  .griglia-correlati a:hover{border-color:var(--accent)}
+  .griglia-correlati img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;
+                         background:#080a0f;border:1px solid var(--border)}
+  .griglia-correlati .t{font-size:13px;font-weight:600;line-height:1.3;margin-top:7px;
+                        display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .griglia-correlati .a{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* Riga "Condividi": pulsanti di sola icona, in tinta col testo. 40px di
      lato perché sul telefono si toccano col dito. */
   .dlg-share{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
@@ -185,6 +198,7 @@
     .dlg-head img.cover{height:220px;align-self:center}
     /* La scritta va sopra: accanto, la sesta icona finiva a capo da sola. */
     .dlg-share .muted{flex-basis:100%}
+    .griglia-correlati{grid-template-columns:repeat(2,minmax(0,1fr))}
   }
 
   /* News */
@@ -1445,7 +1459,82 @@
         '«' + (b.title || '') + '»' + (b.author ? ' di ' + b.author : ''),
         nota => pulsanteInstagram(b, nota)));
     }
+    const correlati = bloccoCorrelati(b);
+    if(correlati) frag.appendChild(correlati);
     return frag;
+  }
+
+  /* ==== Altri libri in fondo alla scheda ==== */
+  // Stessa regola di blocco_correlati() in scripts/genera_pagine.py, cosi'
+  // la scheda aperta dalla home e la pagina /libri/<slug>/ suggeriscono gli
+  // stessi titoli: se si cambia una, si cambia anche l'altra.
+  // Prima gli altri libri dell'autore, poi quattro dello stesso genere: i
+  // successivi in ordine di slug, ripartendo dall'inizio. Un genere con meno
+  // di cinque titoli si completa con gli altri generi piccoli, poi col resto.
+  // Le copertine sono le miniature servite da GitHub Pages; se manca, il
+  // segnaposto, mai la copertina intera dello Storage di Supabase.
+  const CORRELATI = 4;
+  function chiaveTesto(t){ return String(t || '').trim().toLowerCase(); }
+  function seguenti(b, gruppo, quanti, esclusi){
+    const ordinati = gruppo.slice().sort((x, y) => x.slug < y.slug ? -1 : x.slug > y.slug ? 1 : 0);
+    const i0 = ordinati.findIndex(x => x.slug === b.slug);
+    const inizio = i0 >= 0 ? i0 + 1 : 0;
+    const scelti = [];
+    for(let i = 0; i < ordinati.length && scelti.length < quanti; i++){
+      const x = ordinati[(inizio + i) % ordinati.length];
+      if(x.slug === b.slug || esclusi.has(x.slug)) continue;
+      scelti.push(x); esclusi.add(x.slug);
+    }
+    return scelti;
+  }
+  function libriCorrelati(b){
+    const libri = state.remoteBooks.filter(x => x.slug && (x.status || 'approved') === 'approved');
+    const esclusi = new Set([b.slug]);
+    const righe = [];
+    const autore = chiaveTesto(b.author);
+    if(autore){
+      const scelti = seguenti(b, libri.filter(x => chiaveTesto(x.author) === autore), CORRELATI, esclusi);
+      if(scelti.length) righe.push({ titolo: 'Altri libri di ' + b.author, libri: scelti });
+    }
+    const genere = chiaveTesto(b.genre);
+    let scelti = genere ? seguenti(b, libri.filter(x => chiaveTesto(x.genre) === genere), CORRELATI, esclusi) : [];
+    const titolo = scelti.length === CORRELATI ? 'Altri titoli ' + b.genre : 'Potrebbero interessarti';
+    if(scelti.length < CORRELATI){
+      const quanti = {};
+      libri.forEach(x => { const g = chiaveTesto(x.genre); quanti[g] = (quanti[g] || 0) + 1; });
+      const piccoli = libri.filter(x => quanti[chiaveTesto(x.genre)] <= CORRELATI);
+      scelti = scelti.concat(seguenti(b, piccoli.concat([b]), CORRELATI - scelti.length, esclusi));
+    }
+    if(scelti.length < CORRELATI) scelti = scelti.concat(seguenti(b, libri, CORRELATI - scelti.length, esclusi));
+    if(scelti.length) righe.push({ titolo, libri: scelti });
+    return righe;
+  }
+  function copertinaMini(img, url){
+    const nome = (url||'').startsWith(PREFISSO_COPERTINE) ? url.slice(PREFISSO_COPERTINE.length) : '';
+    if(!/^[a-z0-9][a-z0-9-]*\.jpg$/.test(nome)){ img.src = placeholderCover(); return; }
+    img.onerror = () => { img.onerror = null; img.src = placeholderCover(); };
+    img.src = '/copertine/mini/' + nome;
+  }
+  function bloccoCorrelati(b){
+    if(!b.slug) return null;
+    const righe = libriCorrelati(b);
+    if(!righe.length) return null;
+    const sez = document.createElement('section'); sez.className = 'dlg-correlati';
+    righe.forEach(r => {
+      const h = document.createElement('h3'); h.textContent = r.titolo; sez.appendChild(h);
+      const griglia = document.createElement('div'); griglia.className = 'griglia-correlati';
+      r.libri.forEach(x => {
+        const a = linkLibro(x);
+        const img = document.createElement('img'); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+        copertinaMini(img, x.coverUrl);
+        const t = document.createElement('div'); t.className = 't'; t.textContent = x.title || '(Senza titolo)';
+        const au = document.createElement('div'); au.className = 'a'; au.textContent = x.author || '';
+        a.appendChild(img); a.appendChild(t); a.appendChild(au);
+        griglia.appendChild(a);
+      });
+      sez.appendChild(griglia);
+    });
+    return sez;
   }
   // modo: 'push' (clic dall'elenco), 'replace' (arrivo diretto), 'nessuno'
   // (tasto avanti del browser: l'indirizzo è già quello giusto).
