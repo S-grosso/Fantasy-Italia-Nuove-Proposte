@@ -16,11 +16,12 @@ Cosa scrive sulla scheda:
     cover_source_url  -> da dove veniva l'immagine (non si perde mai)
     cover_error       -> il motivo, se il download o il caricamento fallisce
 
-Accanto a ogni copertina prepara una miniatura alta MINI_ALTEZZA pixel e la
-salva nel repository, in copertine/mini/<slug>.jpg: e' quella che la home
-mostra nelle card, servita da GitHub Pages. A ogni giro crea le miniature
-che mancano e toglie quelle dei libri non piu' in catalogo; il workflow le
-committa insieme alle pagine.
+Accanto a ogni copertina prepara due versioni ridotte e le salva nel
+repository, servite da GitHub Pages: la miniatura alta MINI_ALTEZZA pixel
+(copertine/mini/<slug>.jpg), per le card della home e i suggerimenti in fondo
+alle schede, e la copertina media alta MEDIA_ALTEZZA (copertine/media/), per
+la scheda del libro. A ogni giro crea quelle che mancano e toglie quelle dei
+libri non piu' in catalogo; il workflow le committa insieme alle pagine.
 
 Serve la service key: le scritture sul catalogo e sullo Storage non passano
 dalla chiave pubblica.
@@ -69,6 +70,23 @@ QUALITA = 82
 DIR_MINI = ROOT / "copertine" / "mini"
 MINI_ALTEZZA = 320
 MINI_QUALITA = 78
+
+# La copertina media, per la scheda del libro: la pagina statica la mostra
+# alta 230-240 px, la scheda aperta dalla home 210-220. Il doppio copre gli
+# schermi ad alta densita'. Dal 4 dicembre 2026: fino ad allora la scheda
+# caricava dallo Storage la copertina da 1000 px, in media 125 kB a visita
+# sulla quota di Supabase; questa ne pesa ~36 e la serve GitHub Pages. Quella
+# da 1000 px resta sullo Storage per le immagini dei social e per l'anteprima
+# dei link condivisi (og:image), che la scaricano solo le piattaforme.
+DIR_MEDIA = ROOT / "copertine" / "media"
+MEDIA_ALTEZZA = 480
+MEDIA_QUALITA = 80
+
+# Le versioni ridotte che stanno nel repository: cartella, altezza, qualita'.
+FORMATI = (
+    ("miniature", DIR_MINI, MINI_ALTEZZA, MINI_QUALITA),
+    ("copertine medie", DIR_MEDIA, MEDIA_ALTEZZA, MEDIA_QUALITA),
+)
 
 TIMEOUT = 30
 PAUSA = 0.5  # cortesia verso i server da cui scarichiamo
@@ -184,14 +202,14 @@ def ridimensiona(dati):
     return uscita.getvalue(), img.width, img.height
 
 
-def miniatura(dati):
-    """JPEG alto al massimo MINI_ALTEZZA, larghezza in proporzione."""
+def riduci(dati, altezza, qualita):
+    """JPEG alto al massimo `altezza`, larghezza in proporzione."""
     img = apri_rgb(dati)
-    if img.height > MINI_ALTEZZA:
-        scala = MINI_ALTEZZA / float(img.height)
-        img = img.resize((max(1, round(img.width * scala)), MINI_ALTEZZA), Image.LANCZOS)
+    if img.height > altezza:
+        scala = altezza / float(img.height)
+        img = img.resize((max(1, round(img.width * scala)), altezza), Image.LANCZOS)
     uscita = io.BytesIO()
-    img.save(uscita, format="JPEG", quality=MINI_QUALITA, optimize=True, progressive=True)
+    img.save(uscita, format="JPEG", quality=qualita, optimize=True, progressive=True)
     return uscita.getvalue()
 
 
@@ -210,20 +228,27 @@ def file_nostro(url):
     return nome if re.fullmatch(r"[a-z0-9][a-z0-9-]*\.jpg", nome) else None
 
 
-def scrivi_mini(nome, dati):
-    DIR_MINI.mkdir(parents=True, exist_ok=True)
-    percorso = DIR_MINI / nome
+def scrivi_ridotta(cartella, nome, dati):
+    cartella.mkdir(parents=True, exist_ok=True)
+    percorso = cartella / nome
     if percorso.exists() and percorso.read_bytes() == dati:
         return False
     percorso.write_bytes(dati)
     return True
 
 
+def scrivi_ridotte(nome, grezza):
+    """Tutte le versioni ridotte di una copertina appena (ri)fatta."""
+    for _, cartella, altezza, qualita in FORMATI:
+        scrivi_ridotta(cartella, nome, riduci(grezza, altezza, qualita))
+
+
 def sistema_miniature(schede, dry_run=False):
     """
-    Allinea copertine/mini/ al catalogo: crea le miniature che mancano (dalla
-    copertina sul nostro Storage) e toglie quelle dei libri non piu'
-    approvati. Restituisce (create, rimosse, fallite).
+    Allinea copertine/mini/ e copertine/media/ al catalogo: crea le versioni
+    che mancano (dalla copertina sul nostro Storage, scaricata una volta sola
+    anche se ne mancano due) e toglie quelle dei libri non piu' approvati.
+    Restituisce (create, rimosse, fallite), contando i file.
     """
     attese = {}
     for b in schede:
@@ -231,40 +256,53 @@ def sistema_miniature(schede, dry_run=False):
         if nome:
             attese[nome] = b["cover_url"]
 
-    mancanti = [n for n in attese if not (DIR_MINI / n).exists()]
-    create, fallite, prima, dopo = 0, 0, 0, 0
+    mancanti = {n: [f for f in FORMATI if not (f[1] / n).exists()] for n in attese}
+    mancanti = {n: f for n, f in mancanti.items() if f}
     if mancanti:
-        print(f"Miniature da creare: {len(mancanti)}")
-    for nome in mancanti:
+        conteggio = {f[0]: sum(1 for fs in mancanti.values() if f in fs) for f in FORMATI}
+        print("Da creare: " + ", ".join(f"{k} {v}" for k, v in conteggio.items() if v))
+
+    create, fallite = 0, 0
+    pesi = {f[0]: [0, 0, 0] for f in FORMATI}  # originale, ridotta, quante
+    for nome, formati in mancanti.items():
         try:
             r = requests.get(attese[nome], timeout=TIMEOUT)
             r.raise_for_status()
-            mini = miniatura(r.content)
-            prima += len(r.content)
-            dopo += len(mini)
-            if not dry_run:
-                scrivi_mini(nome, mini)
-            create += 1
+            for etichetta, cartella, altezza, qualita in formati:
+                ridotta = riduci(r.content, altezza, qualita)
+                p = pesi[etichetta]
+                p[0] += len(r.content)
+                p[1] += len(ridotta)
+                p[2] += 1
+                if not dry_run:
+                    scrivi_ridotta(cartella, nome, ridotta)
+                create += 1
         except Exception as errore:
             fallite += 1
-            print(f"  MINIATURA FALLITA {nome}: {type(errore).__name__}: {errore}"[:300])
-    if create:
-        print(f"Miniature {'misurate' if dry_run else 'create'}: {create} — "
-              f"in media {prima // create // 1024} kB -> {dopo // create // 1024} kB")
+            print(f"  RIDUZIONE FALLITA {nome}: {type(errore).__name__}: {errore}"[:300])
+    for etichetta, (prima, dopo, quante) in pesi.items():
+        if quante:
+            print(f"{etichetta.capitalize()} {'misurate' if dry_run else 'create'}: {quante} — "
+                  f"in media {prima // quante // 1024} kB -> {dopo // quante // 1024} kB")
 
     # Le rimozioni solo con un catalogo vero davanti: una lettura a vuoto
-    # non deve cancellare tutte le miniature.
+    # non deve cancellare tutte le copertine ridotte.
     rimosse = 0
-    if attese and DIR_MINI.exists():
-        for f in DIR_MINI.glob("*.jpg"):
-            if f.name not in attese:
-                if not dry_run:
-                    f.unlink()
-                rimosse += 1
-        if rimosse:
-            print(f"Miniature {'da togliere' if dry_run else 'tolte'}: {rimosse}")
+    if attese:
+        for etichetta, cartella, _, _ in FORMATI:
+            if not cartella.exists():
+                continue
+            via = 0
+            for f in cartella.glob("*.jpg"):
+                if f.name not in attese:
+                    if not dry_run:
+                        f.unlink()
+                    via += 1
+            if via:
+                print(f"{etichetta.capitalize()} {'da togliere' if dry_run else 'tolte'}: {via}")
+            rimosse += via
     if not mancanti and not rimosse:
-        print("Miniature: tutte allineate al catalogo.")
+        print("Miniature e copertine medie: tutte allineate al catalogo.")
     return create, rimosse, fallite
 
 
@@ -331,14 +369,15 @@ def main():
                 print(f"  [prova] {titolo}: {len(grezza)//1024} kB -> {len(leggera)//1024} kB ({w}x{h})")
             else:
                 nuovo = carica_su_storage(b["slug"] + ".jpg", leggera)
-                # La miniatura si rifa' insieme alla copertina: con --rifai o
-                # con una copertina corretta, quella vecchia resterebbe nelle
-                # card. Se non riesce, la ricrea il passaggio delle mancanti,
-                # e nel frattempo la home ripiega sulla copertina intera.
+                # Miniatura e copertina media si rifanno insieme alla
+                # copertina: con --rifai o con una copertina corretta, quelle
+                # vecchie resterebbero nelle card e nella scheda. Se non
+                # riesce, le ricrea il passaggio delle mancanti, e nel
+                # frattempo il sito ripiega sulla copertina intera.
                 try:
-                    scrivi_mini(b["slug"] + ".jpg", miniatura(grezza))
+                    scrivi_ridotte(b["slug"] + ".jpg", grezza)
                 except Exception as errore:
-                    print(f"  miniatura non caricata per {titolo}: {type(errore).__name__}: {errore}"[:300])
+                    print(f"  versioni ridotte non scritte per {titolo}: {type(errore).__name__}: {errore}"[:300])
                 # La provenienza si scrive una volta sola: se lo script gira di
                 # nuovo non deve sovrascriverla col nostro stesso indirizzo.
                 campi = {"cover_url": nuovo, "cover_error": None}

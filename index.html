@@ -792,14 +792,18 @@
   // l'indirizzo e' /libri/<slug>/. La regola del nome e' la stessa di
   // file_nostro() nello script. Se la miniatura non c'e' ancora (scheda
   // approvata da poco), si ripiega sulla copertina intera.
+  // Dal 4 dicembre 2026 anche la scheda aperta dalla home usa una copertina
+  // ridotta, alta 480 px (/copertine/media/, ~36 kB invece di ~125), per la
+  // stessa ragione.
   const PREFISSO_COPERTINE = SUPABASE_URL + '/storage/v1/object/public/copertine/';
-  function impostaCopertinaCard(img, url){
+  function impostaCopertinaRidotta(img, url, formato){
     const nome = (url||'').startsWith(PREFISSO_COPERTINE) ? url.slice(PREFISSO_COPERTINE.length) : '';
     if(!url){ img.src = placeholderCover(); return; }
     if(!/^[a-z0-9][a-z0-9-]*\.jpg$/.test(nome)){ img.src = url; return; }
     img.onerror = () => { img.onerror = null; img.src = url; };
-    img.src = '/copertine/mini/' + nome;
+    img.src = '/copertine/' + formato + '/' + nome;
   }
+  function impostaCopertinaCard(img, url){ impostaCopertinaRidotta(img, url, 'mini'); }
 
   /* ==== Caricamento del catalogo ==== */
   // Prima la copia statica che scripts/genera_pagine.py scrive a ogni giro
@@ -1393,7 +1397,7 @@
 
     const head = document.createElement('div'); head.className = 'dlg-head';
     const img = document.createElement('img'); img.className = 'cover';
-    img.alt = 'Copertina di ' + (b.title || ''); img.src = b.coverUrl || placeholderCover();
+    img.alt = 'Copertina di ' + (b.title || ''); impostaCopertinaRidotta(img, b.coverUrl, 'media');
     const testa = document.createElement('div'); testa.className = 'meta';
     const h2 = document.createElement('h2'); h2.className = 'dlg-title'; h2.textContent = b.title || '(Senza titolo)';
     const by = document.createElement('div'); by.className = 'by';

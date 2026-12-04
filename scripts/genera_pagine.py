@@ -27,6 +27,7 @@ import re
 import shutil
 import sys
 import urllib.parse
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -447,7 +448,133 @@ def schema_libro(b):
     return json.dumps(dati, ensure_ascii=False, indent=2).replace("<", "\\u003C")
 
 
-def pagina_libro(b):
+# Quante copertine per riga in fondo alla scheda.
+CORRELATI = 4
+
+STILE_CORRELATI = """
+  .correlati{margin-top:22px}
+  .correlati h2{font-size:16px;margin:0 0 10px;color:var(--muted);font-weight:600}
+  .correlati h2 + .griglia + h2{margin-top:20px}
+  .griglia{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .griglia a{display:block;background:#10121a;border:1px solid var(--border);border-radius:10px;padding:8px;
+             color:var(--ink);text-decoration:none}
+  .griglia a:hover{border-color:var(--accent)}
+  .griglia img,.griglia .vuota{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;
+             background:#080a0f;border:1px solid var(--border)}
+  .griglia .t{font-size:13px;font-weight:600;line-height:1.3;margin-top:7px;
+             display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .griglia .a{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media (max-width:640px){ .griglia{grid-template-columns:repeat(2,minmax(0,1fr))} }
+"""
+
+
+def _chiave(testo):
+    return (testo or "").strip().lower()
+
+
+def _seguenti(b, gruppo, quanti, esclusi):
+    """
+    I libri che vengono dopo b nel gruppo, in ordine di slug e ripartendo
+    dall'inizio. Cosi' ogni scheda riceve piu' o meno lo stesso numero di
+    link dalle altre, e la scelta resta identica da un giro all'altro: un
+    ordine casuale cambierebbe tutte le pagine, e quindi un commit, a ogni
+    rigenerazione.
+    """
+    ordinati = sorted(gruppo, key=lambda x: x["slug"])
+    slugs = [x["slug"] for x in ordinati]
+    inizio = slugs.index(b["slug"]) + 1 if b["slug"] in slugs else 0
+    scelti = []
+    for i in range(len(ordinati)):
+        x = ordinati[(inizio + i) % len(ordinati)]
+        if x["slug"] == b["slug"] or x["slug"] in esclusi:
+            continue
+        scelti.append(x)
+        esclusi.add(x["slug"])
+        if len(scelti) == quanti:
+            break
+    return scelti
+
+
+# Le copertine che i visitatori vedono sono le versioni ridotte che
+# scripts/copertine.py mette nel repository e che serve GitHub Pages, fuori
+# dalla quota di Supabase: la miniatura (copertine/mini/, ~17 kB) per i
+# suggerimenti, la media (copertine/media/, ~36 kB) in cima alla scheda.
+# Quella intera dello Storage (~125 kB) resta per og:image e per i dati
+# strutturati, che scaricano solo le piattaforme e i motori di ricerca.
+# A novembre le copertine intere caricate dai visitatori hanno sforato la
+# quota del piano gratuito. La regola del nome e' quella di file_nostro() in
+# copertine.py e di impostaCopertinaCard() nella home.
+PREFISSO_STORAGE = SUPABASE_URL.rstrip("/") + "/storage/v1/object/public/copertine/"
+DIR_COPERTINE = ROOT / "copertine"
+
+
+def copertina_locale(x, formato):
+    """'/copertine/<formato>/<slug>.jpg' se il file c'e', altrimenti None."""
+    url = (x.get("cover_url") or "").strip()
+    if not url.startswith(PREFISSO_STORAGE):
+        return None
+    nome = url[len(PREFISSO_STORAGE):]
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*\.jpg", nome) or not (DIR_COPERTINE / formato / nome).exists():
+        return None
+    return f"/copertine/{formato}/{nome}"
+
+
+def _scheda_mini(x):
+    titolo = x.get("title") or "(Senza titolo)"
+    # Senza miniatura (scheda appena approvata) resta il riquadro vuoto fino
+    # al giro successivo: mai la copertina intera, che pesa sullo Storage.
+    mini = copertina_locale(x, "mini")
+    if mini:
+        img = f'<img src="{e(mini)}" alt="" loading="lazy" decoding="async">'
+    else:
+        img = '<span class="vuota"></span>'
+    return (
+        f'<a href="/libri/{e(x["slug"])}/">{img}'
+        f'<div class="t">{e(titolo)}</div>'
+        f'<div class="a">{e(x.get("author") or "")}</div></a>'
+    )
+
+
+def blocco_correlati(b, libri):
+    """Altri libri dello stesso autore e dello stesso genere, come link statici."""
+    if not libri:
+        return ""
+    esclusi = {b["slug"]}
+    parti = []
+
+    autore = _chiave(b.get("author"))
+    if autore:
+        stessi = [x for x in libri if _chiave(x.get("author")) == autore]
+        scelti = _seguenti(b, stessi, CORRELATI, esclusi)
+        if scelti:
+            parti.append(f'<h2>Altri libri di {e(b["author"])}</h2>'
+                         f'<div class="griglia">{"".join(_scheda_mini(x) for x in scelti)}</div>')
+
+    # Un genere con pochi titoli si completa prima con gli altri generi
+    # piccoli, che si linkano a vicenda: altrimenti un genere con un solo
+    # libro non riceverebbe link da nessuna scheda. Poi col resto del
+    # catalogo. In quel caso il titolo della riga non nomina il genere.
+    genere = _chiave(b.get("genre"))
+    scelti = []
+    if genere:
+        scelti = _seguenti(b, [x for x in libri if _chiave(x.get("genre")) == genere], CORRELATI, esclusi)
+    titolo_riga = f'Altri titoli {e(b["genre"])}' if len(scelti) == CORRELATI else "Potrebbero interessarti"
+    if len(scelti) < CORRELATI:
+        quanti = Counter(_chiave(x.get("genre")) for x in libri)
+        piccoli = [x for x in libri if quanti[_chiave(x.get("genre"))] <= CORRELATI]
+        scelti += _seguenti(b, piccoli + [b], CORRELATI - len(scelti), esclusi)
+    if len(scelti) < CORRELATI:
+        scelti += _seguenti(b, libri, CORRELATI - len(scelti), esclusi)
+    if scelti:
+        parti.append(f'<h2>{titolo_riga}</h2>'
+                     f'<div class="griglia">{"".join(_scheda_mini(x) for x in scelti)}</div>')
+
+    if not parti:
+        return ""
+    return '<section class="correlati">' + "".join(parti) + "</section>"
+
+
+def pagina_libro(b, libri=None):
     slug = b["slug"]
     titolo = b.get("title") or "(Senza titolo)"
     autore = b.get("author") or ""
@@ -469,9 +596,12 @@ def pagina_libro(b):
     else:
         meta_immagine = '<meta name="twitter:card" content="summary">'
 
+    # In cima alla scheda la copertina media da GitHub Pages; quella intera
+    # dello Storage solo finche' la media non c'e' (scheda appena approvata).
     copertina = ""
     if b.get("cover_url"):
-        copertina = f'<img class="cover" src="{e(b["cover_url"])}" alt="Copertina di {e(titolo)}" loading="eager">'
+        src = copertina_locale(b, "media") or b["cover_url"]
+        copertina = f'<img class="cover" src="{e(src)}" alt="Copertina di {e(titolo)}" loading="eager">'
 
     etichette = []
     if b.get("genre"):
@@ -521,7 +651,7 @@ def pagina_libro(b):
 <script type="application/ld+json">
 {schema_libro(b)}
 </script>
-<style>{STILE}{STILE_CONDIVIDI}</style>
+<style>{STILE}{STILE_CONDIVIDI}{STILE_CORRELATI}</style>
 </head>
 <body>
 
@@ -544,6 +674,7 @@ def pagina_libro(b):
     <div class="azioni">{''.join(azioni)}</div>
     {condividi}
   </article>
+  {blocco_correlati(b, libri)}
 </main>
 
 <footer>
@@ -897,7 +1028,7 @@ def main():
     scritti = []
     if fai_libri:
         for b in validi:
-            scrivi(DIR_LIBRI / b["slug"] / "index.html", pagina_libro(b), scritti)
+            scrivi(DIR_LIBRI / b["slug"] / "index.html", pagina_libro(b, validi), scritti)
         scrivi(DIR_LIBRI / "index.html", pagina_indice(validi), scritti)
         scrivi(CATALOGO_PUBBLICO, catalogo_pubblico(validi), scritti)
 
