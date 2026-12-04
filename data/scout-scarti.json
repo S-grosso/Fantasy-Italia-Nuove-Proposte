@@ -708,5 +708,77 @@
     "url": "https://giunti.it/products/classics-up-disney-walt-9788852257421",
     "motivo": "Si tratta di un adattamento illustrato per bambini/primi lettori di un marchio aziendale non italiano (Disney).",
     "data": "2026-11-16"
+  },
+  {
+    "chiave": "amoreinminuscolomiralles",
+    "titolo": "Amore in minuscolo",
+    "autore": "MIRALLES",
+    "editore": "Giunti",
+    "url": "https://giunti.it/products/amore-in-minuscolo-miralles-francesc-9791223229330",
+    "motivo": "Autore straniero (lo scrittore spagnolo Francesc Miralles) e romanzo di narrativa generale senza magia",
+    "data": "2026-12-04"
+  },
+  {
+    "chiave": "ilpesodellecose",
+    "titolo": "Il peso delle cose",
+    "autore": "Marianne Fritz",
+    "editore": "Another Coffee Stories Editore",
+    "url": "https://anothercoffeestories.com/products/il-peso-delle-cose",
+    "motivo": "Non è un romanzo ma una raccolta di poesie e privo di elementi fantasy.",
+    "data": "2026-12-04"
+  },
+  {
+    "chiave": "lacelladeitalebani",
+    "titolo": "LA CELLA DEI TALEBANI - سلول طالبانی",
+    "autore": "",
+    "editore": "Another Coffee Stories Editore",
+    "url": "https://anothercoffeestories.com/products/la-cella-dei-talebani-سلول-طالبانی",
+    "motivo": "Non è un romanzo fantasy ma una biografia/narrativa introspettiva e l'autore non è italiano.",
+    "data": "2026-12-04"
+  },
+  {
+    "chiave": "laguaritricemichelacavaliere",
+    "titolo": "LA GUARITRICE",
+    "autore": "Michela Cavaliere",
+    "editore": "La Corte Editore",
+    "url": "https://www.lacorteditore.it/product/la-guaritrice/",
+    "motivo": "Si tratta di un romanzo storico e dramma familiare con elementi di folklore e medicina popolare, privo di magia o elementi fantastici strutturali.",
+    "data": "2026-12-04"
+  },
+  {
+    "chiave": "lunarossaebook",
+    "titolo": "Luna rossa – Ebook",
+    "autore": "Knight Phantom",
+    "editore": "Winter Edizioni",
+    "url": "https://winteredizioni.com/prodotto/luna-rossa-ebook/",
+    "motivo": "L'autore ha un nome/pseudonimo palesemente straniero e non vi è indicazione esplicita che si tratti di un autore italiano.",
+    "data": "2026-12-04"
+  },
+  {
+    "chiave": "theruinsbeneathusunmondosepoltounsegretodasvelaresloan",
+    "titolo": "The ruins beneath us. Un mondo sepolto. Un segreto da svelare",
+    "autore": "SLOAN",
+    "editore": "Giunti",
+    "url": "https://giunti.it/products/the-ruins-beneath-us-un-mondo-sepolto-un-segreto-da-svelare-sloan-sasha-e-9788852255625",
+    "motivo": "L'autore ha un nome straniero (Sasha E. Sloan), si tratta di un'opera tradotta.",
+    "data": "2026-12-04"
+  },
+  {
+    "chiave": "tredesiderieunamaledizionewood",
+    "titolo": "Tre desideri e una maledizione",
+    "autore": "WOOD",
+    "editore": "Giunti",
+    "url": "https://giunti.it/products/tre-desideri-e-una-maledizione-wood-laura-9791223287163",
+    "motivo": "Autrice straniera (Laura Wood è una scrittrice britannica) e l'opera è una traduzione.",
+    "data": "2026-12-04"
+  },
+  {
+    "chiave": "unoscuramareasaft",
+    "titolo": "Un'oscura marea",
+    "autore": "SAFT",
+    "editore": "Giunti",
+    "url": "https://giunti.it/products/unoscura-marea-saft-allison-9791223208861",
+    "motivo": "L'autore (Allison Saft) non è italiano",
+    "data": "2026-12-04"
   }
 ]
