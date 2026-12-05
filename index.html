@@ -1024,6 +1024,54 @@
   }
   aggiornaContatori();
 
+  /* ==== Clic verso gli store ==== */
+  // Ogni clic su "Store editore" o su Amazon si conta, in forma anonima, con
+  // la funzione log_store_click del database: il sito non può scrivere nella
+  // tabella dei clic, e la funzione accetta solo libri approvati che hanno
+  // quel link. La richiesta parte senza farsi aspettare: lo store si apre
+  // subito, e se la registrazione fallisce il link funziona lo stesso. Al
+  // massimo un clic per libro e per store a sessione, così chi torna indietro
+  // e riclicca non gonfia il conteggio. Le pagine libri/<slug>/ fanno lo
+  // stesso, con le stesse chiavi.
+  const RPC_CLIC_STORE = SUPABASE_URL + '/rest/v1/rpc/log_store_click';
+
+  // I clic dell'admin non si contano. La sessione di Supabase sta nel
+  // localStorage con questo nome, e solo l'admin può accedere: chi la ha è
+  // l'admin. Il browser resta segnato anche dopo l'uscita, così non contano
+  // neppure i clic fatti da sloggati sullo stesso dispositivo.
+  const CHIAVE_SESSIONE_ADMIN = 'sb-nncnhlbaqnfqtjwembii-auth-token';
+  function browserDellAdmin(){
+    try{
+      if(localStorage.getItem(CHIAVE_SESSIONE_ADMIN)) localStorage.setItem('fi_non_contare', '1');
+      return !!localStorage.getItem('fi_non_contare');
+    }catch(e){ return false; }
+  }
+
+  function registraClicStore(bookId, store){
+    if(!bookId || browserDellAdmin()) return;
+    const chiave = 'fi_clic_' + store + '_' + bookId;
+    try{ if(sessionStorage.getItem(chiave)) return; }catch(e){}
+    try{ sessionStorage.setItem(chiave, '1'); }catch(e){}
+    try{
+      fetch(RPC_CLIC_STORE, {
+        method: 'POST',
+        keepalive: true,
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': 'Bearer ' + SUPABASE_KEY,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ p_book_id: String(bookId), p_store: store })
+      }).catch(()=>{});
+    }catch(e){}
+  }
+  // store: 'editore' o 'amazon'.
+  function contaClicStore(link, bookId, store){
+    link.addEventListener('click', ()=>registraClicStore(bookId, store));
+    // Anche il clic con la rotella, che apre lo store in una nuova scheda.
+    link.addEventListener('auxclick', e=>{ if(e.button === 1) registraClicStore(bookId, store); });
+  }
+
   /* ==== Catalogo ==== */
   function tagEl(text, cls){ const t=document.createElement('span'); t.className=cls||'tag'; t.textContent=text; return t; }
   function bookCard(b){
@@ -1057,12 +1105,14 @@
       // percorso relativo lo cercherebbe la' dentro.
       imgA.src='/logo-amazon.png';
       btn.appendChild(imgA);
+      contaClicStore(btn, b.id, 'amazon');
       // Da solo, Amazon sta nella riga dei tag, dopo le etichette: una riga
       // tutta sua, sotto un tag andato a capo, allungava la card per niente.
       (b.storePublisherUrl ? actions : tags).appendChild(btn);
     }
     if(b.storePublisherUrl){
       const s=document.createElement('a'); s.href=b.storePublisherUrl; s.target='_blank'; s.rel='noopener'; s.className='btn btn-store'; s.textContent='Store editore';
+      contaClicStore(s, b.id, 'editore');
       actions.appendChild(s);
     }
 
@@ -1447,11 +1497,12 @@
       // Percorso assoluto: con la scheda aperta l'indirizzo è /libri/<slug>/,
       // e un percorso relativo cercherebbe il logo dentro quella cartella.
       imgA.src = '/logo-amazon.png';
-      btn.appendChild(imgA); actions.appendChild(btn);
+      btn.appendChild(imgA); contaClicStore(btn, b.id, 'amazon'); actions.appendChild(btn);
     }
     if(b.storePublisherUrl){
       const s = document.createElement('a'); s.href = b.storePublisherUrl; s.target = '_blank'; s.rel = 'noopener';
       s.className = 'btn btn-store'; s.textContent = 'Store editore';
+      contaClicStore(s, b.id, 'editore');
       actions.appendChild(s);
     }
     if(actions.childNodes.length) frag.appendChild(actions);

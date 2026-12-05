@@ -56,6 +56,12 @@ SUPABASE_KEY = (
     or "sb_publishable_0prYsjRCftybZ7uQ7tTryA_D5N2r9kQ"
 )
 
+# Indirizzo e chiave che finiscono DENTRO le pagine, per contare i clic sugli
+# store (editore e Amazon). Sempre e solo la chiave pubblica: SUPABASE_KEY, qui
+# sopra, nelle Actions e' la service_role e non deve mai arrivare al browser.
+URL_PUBBLICO = "https://nncnhlbaqnfqtjwembii.supabase.co"
+CHIAVE_PUBBLICA = "sb_publishable_0prYsjRCftybZ7uQ7tTryA_D5N2r9kQ"
+
 CAMPI = (
     "id,slug,title,author,publisher,year,series,isbn,cover_url,description,"
     "store_amazon_url,store_publisher_url,is_debut,genre,labels,featured,updated_at"
@@ -350,6 +356,60 @@ SCRIPT_CONDIVIDI = """
 """
 
 
+# --------------------------------------------------------------------------
+# Clic verso gli store (editore e Amazon)
+# --------------------------------------------------------------------------
+# Come registraClicStore() in index.html, con le stesse chiavi di sessione:
+# chi clicca lo store dalla home e poi da qui conta una volta sola. Conteggio
+# anonimo, attraverso la funzione log_store_click del database; la richiesta
+# non ritarda l'apertura dello store e, se fallisce, il link funziona lo stesso.
+# Il browser dell'admin non conta: lo riconosce dalla sessione di Supabase,
+# che sta nel localStorage dello stesso sito, e lo segna per sempre.
+SCRIPT_CLIC_STORE = """
+(function(){
+  var id = __ID__;
+  if(!id) return;
+  function browserDellAdmin(){
+    try{
+      if(localStorage.getItem('sb-nncnhlbaqnfqtjwembii-auth-token')) localStorage.setItem('fi_non_contare', '1');
+      return !!localStorage.getItem('fi_non_contare');
+    }catch(e){ return false; }
+  }
+  function registra(store){
+    if(browserDellAdmin()) return;
+    var chiave = 'fi_clic_' + store + '_' + id;
+    try{ if(sessionStorage.getItem(chiave)) return; }catch(e){}
+    try{ sessionStorage.setItem(chiave, '1'); }catch(e){}
+    try{
+      fetch('__URL__/rest/v1/rpc/log_store_click', {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'apikey': '__CHIAVE__', 'Authorization': 'Bearer __CHIAVE__', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_book_id: id, p_store: store })
+      }).catch(function(){});
+    }catch(e){}
+  }
+  [['storeEditore', 'editore'], ['storeAmazon', 'amazon']].forEach(function(p){
+    var link = document.getElementById(p[0]);
+    if(!link) return;
+    link.addEventListener('click', function(){ registra(p[1]); });
+    link.addEventListener('auxclick', function(e){ if(e.button === 1) registra(p[1]); });
+  });
+})();
+"""
+
+
+def script_clic_store(book_id):
+    # L'id arriva dal database: come per i dati di condivisione, i < diventano
+    # escape perche' un </script> non chiuda il blocco.
+    id_js = json.dumps(str(book_id or ""), ensure_ascii=False).replace("<", chr(92) + "u003C")
+    codice = (SCRIPT_CLIC_STORE
+              .replace("__ID__", id_js)
+              .replace("__URL__", URL_PUBBLICO)
+              .replace("__CHIAVE__", CHIAVE_PUBBLICA))
+    return "<script>" + codice + "</script>"
+
+
 def _icona(nome):
     classe = ' class="tratto"' if nome == "link" else ""
     return f'<svg viewBox="0 0 24 24" aria-hidden="true"{classe}><path d="{ICONE[nome]}"/></svg>'
@@ -628,10 +688,13 @@ def pagina_libro(b, libri=None):
 
     azioni = []
     if b.get("store_amazon_url"):
-        azioni.append(f'<a class="btn" href="{e(b["store_amazon_url"])}" target="_blank" rel="noopener nofollow">Vedi su Amazon</a>')
+        azioni.append(f'<a class="btn" id="storeAmazon" href="{e(b["store_amazon_url"])}" target="_blank" rel="noopener nofollow">Vedi su Amazon</a>')
     if b.get("store_publisher_url"):
-        azioni.append(f'<a class="btn" href="{e(b["store_publisher_url"])}" target="_blank" rel="noopener nofollow">Sito dell\'editore</a>')
+        azioni.append(f'<a class="btn" id="storeEditore" href="{e(b["store_publisher_url"])}" target="_blank" rel="noopener nofollow">Sito dell\'editore</a>')
     azioni.append('<a class="btn" href="/">Torna al catalogo</a>')
+    clic_store = ""
+    if b.get("store_amazon_url") or b.get("store_publisher_url"):
+        clic_store = script_clic_store(b.get("id"))
 
     condividi = riga_condividi(
         url_libro(slug),
@@ -681,6 +744,7 @@ def pagina_libro(b, libri=None):
     </div>
     <div class="sinossi">{e(sinossi) if sinossi else 'Sinossi non ancora disponibile.'}</div>
     <div class="azioni">{''.join(azioni)}</div>
+    {clic_store}
     {condividi}
   </article>
   {blocco_correlati(b, libri)}
