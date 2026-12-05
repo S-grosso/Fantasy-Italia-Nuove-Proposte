@@ -867,14 +867,19 @@ Visto che è un esordio, se ti fa piacere possiamo organizzare un'intervista da 
     // colonna dell'errore invece che su status.
     let q = supa
       .from('books')
-      .select('id,title,author,publisher,year,cover_url,cover_error,status,genre,featured,confidence');
+      .select('id,title,author,publisher,year,cover_url,cover_error,status,genre,featured,confidence,approved_at');
     q = (filtro === 'cover_error')
       ? q.not('cover_error', 'is', null)
       : q.eq('status', filtro);
 
-    const { data, error } = await q
-      .order('updated_at', {ascending:false})
-      .limit(300);
+    // "In catalogo" va in ordine di pubblicazione: una scheda gia' condivisa
+    // e poi corretta resta al suo posto invece di tornare in cima. Le altre
+    // sezioni restano per ultima modifica, perche' li' conta cosa si e' mosso.
+    q = (filtro === 'approved')
+      ? q.order('approved_at', {ascending:false, nullsFirst:false}).order('updated_at', {ascending:false})
+      : q.order('updated_at', {ascending:false});
+
+    const { data, error } = await q.limit(300);
 
     if(error){
       box.innerHTML = '<div class="muted">Errore nel caricamento.</div>';
@@ -949,7 +954,17 @@ Visto che è un esordio, se ti fa piacere possiamo organizzare un'intervista da 
         tags.appendChild(s);
       }
 
-      info.appendChild(h3); info.appendChild(meta); info.appendChild(tags);
+      info.appendChild(h3); info.appendChild(meta);
+      // In catalogo, la data di pubblicazione: e' quella che ordina l'elenco.
+      if(filtro === 'approved' && b.approved_at){
+        const d = new Date(b.approved_at), g = d.getDate();
+        const pub = document.createElement('div'); pub.className = 'meta';
+        // "dall'8", "dall'11", "dal 1°", "dal 4"
+        pub.textContent = 'In catalogo ' + (g === 8 || g === 11 ? "dall'" + g : 'dal ' + g + (g === 1 ? '°' : ''))
+          + ' ' + d.toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+        info.appendChild(pub);
+      }
+      info.appendChild(tags);
 
       // Il motivo per esteso: lo script lo tronca a 300 caratteri, quindi
       // sta nella riga senza bisogno di aprire la scheda.
