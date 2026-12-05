@@ -36,6 +36,8 @@ from pathlib import Path
 import requests
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+from supabase_rest import leggi_tutte
+
 SUPABASE_URL = (os.environ.get("SUPABASE_URL") or "https://nncnhlbaqnfqtjwembii.supabase.co").rstrip("/")
 SERVICE_KEY = os.environ.get("SUPABASE_SERVICE_KEY") or ""
 # In prova basta la chiave pubblica: legge le schede approvate come il sito.
@@ -361,13 +363,12 @@ def testate(chiave):
 def schede(con_chiave):
     campi = CAMPI + (",social_firma" if con_chiave else "")
     chiave = SERVICE_KEY if con_chiave else CHIAVE_PUBBLICA
-    r = requests.get(
+    # Tutte, a pagine: una GET sola si fermerebbe a 1000 schede.
+    return leggi_tutte(
         SUPABASE_URL + "/rest/v1/books",
-        params={"select": campi, "status": "eq.approved", "slug": "not.is.null", "order": "title.asc"},
-        headers=testate(chiave), timeout=TIMEOUT,
+        {"select": campi, "status": "eq.approved", "slug": "not.is.null", "order": "title.asc"},
+        testate(chiave), timeout=TIMEOUT,
     )
-    r.raise_for_status()
-    return r.json()
 
 
 def carica(nome, dati):

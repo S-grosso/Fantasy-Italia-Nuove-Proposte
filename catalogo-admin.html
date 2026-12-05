@@ -442,6 +442,22 @@
   const SUPABASE_KEY = 'sb_publishable_0prYsjRCftybZ7uQ7tTryA_D5N2r9kQ';
 
   const supa = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  // Supabase restituisce al massimo 1000 righe per richiesta e tace il
+  // resto. Qui si legge a pagine finche' ne arriva una vuota, cosi' il
+  // catalogo non ha un tetto. `query` ricostruisce ogni volta la stessa
+  // richiesta, con un ordine che finisce con un campo univoco: senza, due
+  // pagine potrebbero scambiarsi righe a pari merito.
+  async function leggiTutte(query, blocco = 1000){
+    const righe = [];
+    for(;;){
+      const { data, error } = await query().range(righe.length, righe.length + blocco - 1);
+      if(error) return { data: null, error };
+      if(!data || !data.length) return { data: righe, error: null };
+      righe.push(...data);
+    }
+  }
+
   const $  = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
 
@@ -857,7 +873,13 @@ Visto che è un esordio, se ti fa piacere possiamo organizzare un'intervista da 
   });
   $('#btnRicarica').addEventListener('click', ()=>{ carica(); aggiornaPubblica(); });
 
+  // Ogni caricamento ha un numero: se nel frattempo ne parte un altro (cambio
+  // di sezione, Ricarica), quello vecchio non disegna sopra il nuovo. Con un
+  // catalogo letto a pagine la finestra non e' piu' di un istante.
+  let giroCarica = 0;
+
   async function carica(){
+    const giro = ++giroCarica;
     const box = $('#elenco');
     box.innerHTML = '<div class="muted">Caricamento…</div>';
     contaDaPubblicare();
@@ -865,21 +887,24 @@ Visto che è un esordio, se ti fa piacere possiamo organizzare un'intervista da 
     // "Copertine KO" non e' uno stato ma un guasto: le schede che lo hanno
     // possono essere in catalogo come fra le bozze, quindi si filtra sulla
     // colonna dell'errore invece che su status.
-    let q = supa
-      .from('books')
-      .select('id,title,author,publisher,year,cover_url,cover_error,status,genre,featured,confidence,approved_at');
-    q = (filtro === 'cover_error')
-      ? q.not('cover_error', 'is', null)
-      : q.eq('status', filtro);
+    const sezione = filtro;
+    const { data, error } = await leggiTutte(() => {
+      let q = supa
+        .from('books')
+        .select('id,title,author,publisher,year,cover_url,cover_error,status,genre,featured,confidence,approved_at');
+      q = (sezione === 'cover_error')
+        ? q.not('cover_error', 'is', null)
+        : q.eq('status', sezione);
 
-    // "In catalogo" va in ordine di pubblicazione: una scheda gia' condivisa
-    // e poi corretta resta al suo posto invece di tornare in cima. Le altre
-    // sezioni restano per ultima modifica, perche' li' conta cosa si e' mosso.
-    q = (filtro === 'approved')
-      ? q.order('approved_at', {ascending:false, nullsFirst:false}).order('updated_at', {ascending:false})
-      : q.order('updated_at', {ascending:false});
-
-    const { data, error } = await q.limit(300);
+      // "In catalogo" va in ordine di pubblicazione: una scheda gia' condivisa
+      // e poi corretta resta al suo posto invece di tornare in cima. Le altre
+      // sezioni restano per ultima modifica, perche' li' conta cosa si e' mosso.
+      q = (sezione === 'approved')
+        ? q.order('approved_at', {ascending:false, nullsFirst:false}).order('updated_at', {ascending:false})
+        : q.order('updated_at', {ascending:false});
+      return q.order('id');
+    });
+    if(giro !== giroCarica) return;
 
     if(error){
       box.innerHTML = '<div class="muted">Errore nel caricamento.</div>';
@@ -1207,8 +1232,8 @@ Visto che è un esordio, se ti fa piacere possiamo organizzare un'intervista da 
   async function caricaClic(){
     $('#clicStato').textContent = 'Caricamento…';
     const [ed, ti] = await Promise.all([
-      supa.from('store_clicks_per_editore').select('*'),
-      supa.from('store_clicks_per_titolo').select('*')
+      leggiTutte(() => supa.from('store_clicks_per_editore').select('*').order('publisher')),
+      leggiTutte(() => supa.from('store_clicks_per_titolo').select('*').order('book_id'))
     ]);
     const errore = ed.error || ti.error;
     if(errore){ $('#clicStato').textContent = 'Non riesco a leggere i clic: ' + errore.message; return; }
@@ -1574,8 +1599,8 @@ Visto che è un esordio, se ti fa piacere possiamo organizzare un'intervista da 
   // Restituisce le schede che somigliano a quella nuova; null se non si
   // riesce a leggere l'elenco.
   async function cercaDoppioni(riga){
-    const { data, error } = await supa.from('books')
-      .select('id,title,author,publisher,status,isbn_norm');
+    const { data, error } = await leggiTutte(() => supa.from('books')
+      .select('id,title,author,publisher,status,isbn_norm').order('id'));
     if(error) return null;
     const titolo = chiaveTitolo(riga.title);
     const isbn = soloCifre(riga.isbn);

@@ -165,6 +165,21 @@
 
   const supa = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+  // Supabase restituisce al massimo 1000 righe per richiesta e tace il
+  // resto. Qui si legge a pagine finche' ne arriva una vuota, cosi' il
+  // numero di articoli non ha un tetto. `query` ricostruisce ogni volta la stessa
+  // richiesta, con un ordine che finisce con un campo univoco: senza, due
+  // pagine potrebbero scambiarsi righe a pari merito.
+  async function leggiTutte(query, blocco = 1000){
+    const righe = [];
+    for(;;){
+      const { data, error } = await query().range(righe.length, righe.length + blocco - 1);
+      if(error) return { data: null, error };
+      if(!data || !data.length) return { data: righe, error: null };
+      righe.push(...data);
+    }
+  }
+
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
 
@@ -251,10 +266,11 @@
     const box = $('#elenco');
     box.innerHTML = '<div class="muted">Caricamento…</div>';
 
-    const { data, error } = await supa
+    const { data, error } = await leggiTutte(() => supa
       .from('news')
       .select('id, title, status, slug, published_at, updated_at')
-      .order('published_at', { ascending: false });
+      .order('published_at', { ascending: false })
+      .order('id'));
 
     if(error){
       box.innerHTML = '<div class="muted">Errore nel caricamento.</div>';

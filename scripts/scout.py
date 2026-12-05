@@ -281,25 +281,30 @@ def supa_leggi_libri():
     rifiutato non deve ricomparire settimana dopo settimana. Prima il dedup
     guardava solo catalogo.json e questo non poteva saperlo.
     """
-    libri, pagina, per_pagina = [], 0, 1000
+    # A pagine, ordinate per id (un ordine stabile: senza, due pagine possono
+    # scambiarsi righe) e fino a una pagina vuota, non a una corta: se il
+    # server abbassa il tetto per richiesta, non si perde il resto.
+    libri, per_pagina = [], 1000
     while True:
         try:
             r = requests.get(
                 f"{SUPABASE_URL}/rest/v1/books",
-                headers=supa_headers({
-                    "Range": f"{pagina*per_pagina}-{(pagina+1)*per_pagina-1}"
-                }),
-                params={"select": "id,title,author,publisher,isbn,status,store_publisher_url"},
+                headers=supa_headers(),
+                params={
+                    "select": "id,title,author,publisher,isbn,status,store_publisher_url",
+                    "order": "id.asc",
+                    "limit": per_pagina,
+                    "offset": len(libri),
+                },
                 timeout=TIMEOUT,
             )
-            if r.status_code not in (200, 206):
+            if r.status_code != 200:
                 log(f"  ! Supabase ha risposto {r.status_code}: {r.text[:200]}")
                 break
             blocco = r.json()
-            libri.extend(blocco)
-            if len(blocco) < per_pagina:
+            if not blocco:
                 break
-            pagina += 1
+            libri.extend(blocco)
         except (requests.RequestException, ValueError) as e:
             log(f"  ! Non riesco a leggere il catalogo da Supabase: {e}")
             break

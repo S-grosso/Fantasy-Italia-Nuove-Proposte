@@ -651,7 +651,7 @@
   const NEWS_ENDPOINT = SUPABASE_URL + '/rest/v1/news'
     + '?select=id,slug,title,body_html,published_at'
     + '&status=eq.published'
-    + '&order=published_at.desc';
+    + '&order=published_at.desc,id.asc';
 
   // Il catalogo pubblico: solo le schede approvate, consigliati in cima.
   // Le regole del database escludono da sole candidati, bozze e scarti.
@@ -660,7 +660,7 @@
     + 'description,store_amazon_url,store_publisher_url,is_debut,genre,'
     + 'labels,featured,status'
     + '&status=eq.approved'
-    + '&order=featured.desc,year.desc';
+    + '&order=featured.desc,year.desc,id.asc';
 
   /* ==== Stato ==== */
   const state = {
@@ -842,16 +842,28 @@
       return null;
     }
   }
-  async function caricaCatalogoSupabase(){
-    const res = await fetch(BOOKS_ENDPOINT, {
-      cache: 'no-store',
-      headers: {
-        'apikey': SUPABASE_KEY,
-        'Authorization': 'Bearer ' + SUPABASE_KEY
-      }
-    });
-    if(!res.ok) throw new Error('HTTP ' + res.status + ' — ' + await res.text());
-    return res.json();
+  // Supabase restituisce al massimo 1000 righe per richiesta e tace il
+  // resto: si legge a pagine finche' ne arriva una vuota, cosi' il catalogo
+  // non ha un tetto. Gli indirizzi finiscono con id nell'ordine, che resta
+  // stabile da una pagina all'altra.
+  async function leggiTutteSupabase(endpoint, blocco = 1000){
+    const righe = [];
+    for(;;){
+      const res = await fetch(endpoint + '&limit=' + blocco + '&offset=' + righe.length, {
+        cache: 'no-store',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': 'Bearer ' + SUPABASE_KEY
+        }
+      });
+      if(!res.ok) throw new Error('HTTP ' + res.status + ' — ' + await res.text());
+      const pezzo = await res.json();
+      if(!pezzo.length) return righe;
+      righe.push(...pezzo);
+    }
+  }
+  function caricaCatalogoSupabase(){
+    return leggiTutteSupabase(BOOKS_ENDPOINT);
   }
 
   async function caricaDati(){
@@ -874,15 +886,7 @@
     // Notizie da Supabase, con la chiave nell'intestazione invece che
     // nell'indirizzo: è il modo che Supabase documenta.
     try{
-      const res = await fetch(NEWS_ENDPOINT, {
-        cache: 'no-store',
-        headers: {
-          'apikey': SUPABASE_KEY,
-          'Authorization': 'Bearer ' + SUPABASE_KEY
-        }
-      });
-      if(!res.ok) throw new Error('HTTP ' + res.status + ' — ' + await res.text());
-      state.remoteNews = normalizeNews(await res.json());
+      state.remoteNews = normalizeNews(await leggiTutteSupabase(NEWS_ENDPOINT));
     }catch(e){
       console.error('Notizie:', e);
       state.remoteNews = [];

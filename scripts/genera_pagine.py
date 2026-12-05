@@ -33,6 +33,8 @@ from pathlib import Path
 
 import requests
 
+from supabase_rest import leggi_tutte
+
 # --------------------------------------------------------------------------
 # Configurazione
 # --------------------------------------------------------------------------
@@ -174,9 +176,9 @@ def scarica_libri():
         "order": "year.desc,title.asc",
     }
     testate = {"apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY}
-    r = requests.get(url, params=parametri, headers=testate, timeout=TIMEOUT)
-    r.raise_for_status()
-    return r.json()
+    # Tutte, a pagine: una GET sola si fermerebbe a 1000 schede, e le pagine
+    # delle altre verrebbero cancellate come orfane.
+    return leggi_tutte(url, parametri, testate, timeout=TIMEOUT)
 
 
 def scarica_articoli():
@@ -193,9 +195,7 @@ def scarica_articoli():
         "order": "published_at.desc",
     }
     testate = {"apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY}
-    r = requests.get(url, params=parametri, headers=testate, timeout=TIMEOUT)
-    r.raise_for_status()
-    return r.json()
+    return leggi_tutte(url, parametri, testate, timeout=TIMEOUT)
 
 
 # --------------------------------------------------------------------------
@@ -1041,6 +1041,14 @@ def catalogo_pubblico(libri):
     return json.dumps(schede, ensure_ascii=False, separators=(",", ":")) + "\n"
 
 
+def schede_pubblicate():
+    """Quante schede c'erano nel catalogo pubblicato l'ultima volta (0 se non si sa)."""
+    try:
+        return len(json.loads(CATALOGO_PUBBLICO.read_text(encoding="utf-8")))
+    except (OSError, ValueError, TypeError):
+        return 0
+
+
 def rimuovi_orfane(radice, slug_validi):
     """Pagine tolte o con slug cambiato: via le cartelle che non servono piu'."""
     rimosse = []
@@ -1059,6 +1067,8 @@ def main():
     ap.add_argument("--da-file", help="legge i libri da un JSON locale invece che da Supabase")
     ap.add_argument("--solo", choices=["libri", "articoli"],
                     help="genera solo una delle due famiglie di pagine")
+    ap.add_argument("--accetta-calo", action="store_true",
+                    help="pubblica anche se le schede sono molte meno dell'ultima volta")
     args = ap.parse_args()
 
     fai_libri = args.solo != "articoli"
@@ -1109,6 +1119,19 @@ def main():
     if fai_articoli and not articoli_validi:
         print("Nessun articolo pubblicato con slug: lascio stare le pagine articolo.")
         fai_articoli = False
+
+    # Stessa rete per una lettura a meta': se le schede sono crollate rispetto
+    # al catalogo pubblicato l'ultima volta, e' quasi certamente un errore
+    # (una risposta tagliata, un filtro sbagliato), non un quarto del
+    # catalogo ritirato in un colpo. Si lasciano pagine e catalogo come sono.
+    # Per un ritiro voluto cosi' grande: --accetta-calo.
+    if fai_libri and not args.da_file and not args.accetta_calo:
+        prima = schede_pubblicate()
+        if prima and len(validi) < prima - max(10, prima // 4):
+            print(f"::warning::Schede lette: {len(validi)}, pubblicate finora: {prima}. "
+                  "Un calo cosi' sembra un errore di lettura: lascio stare le pagine libro "
+                  "e il catalogo. Se e' voluto, rilancia con --accetta-calo.")
+            fai_libri = False
 
     print(f"Schede approvate: {len(validi)} — articoli pubblicati: {len(articoli_validi)}")
 

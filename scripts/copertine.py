@@ -45,6 +45,8 @@ from pathlib import Path
 import requests
 from PIL import Image
 
+from supabase_rest import leggi_tutte
+
 ROOT = Path(__file__).resolve().parent.parent
 REPORT = ROOT / "data" / "copertine-report.json"
 
@@ -105,19 +107,18 @@ def testate():
 
 
 def schede_approvate():
-    r = requests.get(
+    # Tutte, a pagine: una GET sola si fermerebbe a 1000 schede.
+    return leggi_tutte(
         SUPABASE_URL + "/rest/v1/books",
-        params={
+        {
             "select": CAMPI,
             "status": "eq.approved",
             "slug": "not.is.null",
             "order": "year.desc,title.asc",
         },
-        headers=testate(),
+        testate(),
         timeout=TIMEOUT,
     )
-    r.raise_for_status()
-    return r.json()
 
 
 def schede_da_migrare(schede, rifai=False):
