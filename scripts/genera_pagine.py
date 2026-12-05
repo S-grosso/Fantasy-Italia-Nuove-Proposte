@@ -56,9 +56,10 @@ SUPABASE_KEY = (
     or "sb_publishable_0prYsjRCftybZ7uQ7tTryA_D5N2r9kQ"
 )
 
-# Indirizzo e chiave che finiscono DENTRO le pagine, per contare i clic sugli
-# store (editore e Amazon). Sempre e solo la chiave pubblica: SUPABASE_KEY, qui
-# sopra, nelle Actions e' la service_role e non deve mai arrivare al browser.
+# Indirizzo e chiave che finiscono DENTRO le pagine, per contare le aperture
+# delle schede e i clic sugli store (editore e Amazon). Sempre e solo la
+# chiave pubblica: SUPABASE_KEY, qui sopra, nelle Actions e' la service_role
+# e non deve mai arrivare al browser.
 URL_PUBBLICO = "https://nncnhlbaqnfqtjwembii.supabase.co"
 CHIAVE_PUBBLICA = "sb_publishable_0prYsjRCftybZ7uQ7tTryA_D5N2r9kQ"
 
@@ -357,15 +358,18 @@ SCRIPT_CONDIVIDI = """
 
 
 # --------------------------------------------------------------------------
-# Clic verso gli store (editore e Amazon)
+# Conteggi: apertura della scheda e clic verso gli store
 # --------------------------------------------------------------------------
-# Come registraClicStore() in index.html, con le stesse chiavi di sessione:
-# chi clicca lo store dalla home e poi da qui conta una volta sola. Conteggio
-# anonimo, attraverso la funzione log_store_click del database; la richiesta
-# non ritarda l'apertura dello store e, se fallisce, il link funziona lo stesso.
-# Il browser dell'admin non conta: lo riconosce dalla sessione di Supabase,
-# che sta nel localStorage dello stesso sito, e lo segna per sempre.
-SCRIPT_CLIC_STORE = """
+# Come registraApertura() e registraClicStore() in index.html, con le stesse
+# chiavi di sessione: chi apre o clicca dalla home e poi da qui conta una
+# volta sola. Conteggi anonimi, attraverso le funzioni log_book_view e
+# log_store_click del database; le richieste non si aspettano e, se
+# falliscono, la pagina e i link funzionano lo stesso. Il browser dell'admin
+# non conta: lo riconosce dalla sessione di Supabase, che sta nel
+# localStorage dello stesso sito, e lo segna per sempre. Le aperture non
+# contano per i motori di ricerca e le anteprime dei link, e per una pagina
+# caricata in anticipo solo quando la si guarda davvero.
+SCRIPT_CONTEGGI = """
 (function(){
   var id = __ID__;
   if(!id) return;
@@ -375,35 +379,52 @@ SCRIPT_CLIC_STORE = """
       return !!localStorage.getItem('fi_non_contare');
     }catch(e){ return false; }
   }
-  function registra(store){
+  function contaUnaVolta(chiave, funzione, corpo){
     if(browserDellAdmin()) return;
-    var chiave = 'fi_clic_' + store + '_' + id;
     try{ if(sessionStorage.getItem(chiave)) return; }catch(e){}
     try{ sessionStorage.setItem(chiave, '1'); }catch(e){}
     try{
-      fetch('__URL__/rest/v1/rpc/log_store_click', {
+      fetch('__URL__/rest/v1/rpc/' + funzione, {
         method: 'POST',
         keepalive: true,
         headers: { 'apikey': '__CHIAVE__', 'Authorization': 'Bearer __CHIAVE__', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ p_book_id: id, p_store: store })
+        body: JSON.stringify(corpo)
       }).catch(function(){});
     }catch(e){}
   }
+
+  // Apertura: da un'altra scheda del sito e' 'correlati', da un'altra
+  // pagina del sito 'catalogo', da fuori 'esterno'.
+  function origine(){
+    try{
+      var r = document.referrer ? new URL(document.referrer) : null;
+      if(!r || r.origin !== location.origin) return 'esterno';
+      return /^\\/libri\\/[^\\/]+\\/?$/.test(r.pathname) ? 'correlati' : 'catalogo';
+    }catch(e){ return 'esterno'; }
+  }
+  function apertura(){
+    if(navigator.webdriver || /bot|crawl|spider|slurp|google|bing|yandex|baidu|duckduck|preview|facebookexternalhit|embedly|lighthouse|headless/i.test(navigator.userAgent || '')) return;
+    contaUnaVolta('fi_vista_' + id, 'log_book_view', { p_book_id: id, p_origine: origine() });
+  }
+  if(document.prerendering) document.addEventListener('prerenderingchange', apertura, { once: true });
+  else apertura();
+
   [['storeEditore', 'editore'], ['storeAmazon', 'amazon']].forEach(function(p){
     var link = document.getElementById(p[0]);
     if(!link) return;
-    link.addEventListener('click', function(){ registra(p[1]); });
-    link.addEventListener('auxclick', function(e){ if(e.button === 1) registra(p[1]); });
+    function clic(){ contaUnaVolta('fi_clic_' + p[1] + '_' + id, 'log_store_click', { p_book_id: id, p_store: p[1] }); }
+    link.addEventListener('click', clic);
+    link.addEventListener('auxclick', function(e){ if(e.button === 1) clic(); });
   });
 })();
 """
 
 
-def script_clic_store(book_id):
+def script_conteggi(book_id):
     # L'id arriva dal database: come per i dati di condivisione, i < diventano
     # escape perche' un </script> non chiuda il blocco.
     id_js = json.dumps(str(book_id or ""), ensure_ascii=False).replace("<", chr(92) + "u003C")
-    codice = (SCRIPT_CLIC_STORE
+    codice = (SCRIPT_CONTEGGI
               .replace("__ID__", id_js)
               .replace("__URL__", URL_PUBBLICO)
               .replace("__CHIAVE__", CHIAVE_PUBBLICA))
@@ -692,9 +713,7 @@ def pagina_libro(b, libri=None):
     if b.get("store_publisher_url"):
         azioni.append(f'<a class="btn" id="storeEditore" href="{e(b["store_publisher_url"])}" target="_blank" rel="noopener nofollow">Sito dell\'editore</a>')
     azioni.append('<a class="btn" href="/">Torna al catalogo</a>')
-    clic_store = ""
-    if b.get("store_amazon_url") or b.get("store_publisher_url"):
-        clic_store = script_clic_store(b.get("id"))
+    conteggi = script_conteggi(b.get("id"))
 
     condividi = riga_condividi(
         url_libro(slug),
@@ -744,7 +763,7 @@ def pagina_libro(b, libri=None):
     </div>
     <div class="sinossi">{e(sinossi) if sinossi else 'Sinossi non ancora disponibile.'}</div>
     <div class="azioni">{''.join(azioni)}</div>
-    {clic_store}
+    {conteggi}
     {condividi}
   </article>
   {blocco_correlati(b, libri)}

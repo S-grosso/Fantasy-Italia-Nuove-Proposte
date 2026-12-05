@@ -1047,13 +1047,13 @@
     }catch(e){ return false; }
   }
 
-  function registraClicStore(bookId, store){
-    if(!bookId || browserDellAdmin()) return;
-    const chiave = 'fi_clic_' + store + '_' + bookId;
+  // Una volta per sessione per chiave; la richiesta non si aspetta e un
+  // errore non disturba nessuno.
+  function contaUnaVolta(chiave, url, corpo){
     try{ if(sessionStorage.getItem(chiave)) return; }catch(e){}
     try{ sessionStorage.setItem(chiave, '1'); }catch(e){}
     try{
-      fetch(RPC_CLIC_STORE, {
+      fetch(url, {
         method: 'POST',
         keepalive: true,
         headers: {
@@ -1061,15 +1061,40 @@
           'Authorization': 'Bearer ' + SUPABASE_KEY,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ p_book_id: String(bookId), p_store: store })
+        body: JSON.stringify(corpo)
       }).catch(()=>{});
     }catch(e){}
+  }
+
+  function registraClicStore(bookId, store){
+    if(!bookId || browserDellAdmin()) return;
+    contaUnaVolta('fi_clic_' + store + '_' + bookId, RPC_CLIC_STORE,
+                  { p_book_id: String(bookId), p_store: store });
   }
   // store: 'editore' o 'amazon'.
   function contaClicStore(link, bookId, store){
     link.addEventListener('click', ()=>registraClicStore(bookId, store));
     // Anche il clic con la rotella, che apre lo store in una nuova scheda.
     link.addEventListener('auxclick', e=>{ if(e.button === 1) registraClicStore(bookId, store); });
+  }
+
+  /* ==== Aperture delle schede ==== */
+  // Come i clic: anonime, una per libro a sessione, mai dal browser
+  // dell'admin. Non contano i motori di ricerca e i servizi che preparano
+  // le anteprime dei link, che aprono le pagine da soli; una pagina caricata
+  // in anticipo dal browser conta solo quando la si guarda davvero.
+  // origine: 'catalogo', 'correlati' (da un'altra scheda) o 'esterno'.
+  const RPC_APERTURA = SUPABASE_URL + '/rest/v1/rpc/log_book_view';
+  const ROBOT = /bot|crawl|spider|slurp|google|bing|yandex|baidu|duckduck|preview|facebookexternalhit|embedly|lighthouse|headless/i;
+  function registraApertura(bookId, origine){
+    if(!bookId || browserDellAdmin()) return;
+    if(navigator.webdriver || ROBOT.test(navigator.userAgent || '')) return;
+    if(document.prerendering){
+      document.addEventListener('prerenderingchange', () => registraApertura(bookId, origine), { once: true });
+      return;
+    }
+    contaUnaVolta('fi_vista_' + bookId, RPC_APERTURA,
+                  { p_book_id: String(bookId), p_origine: origine });
   }
 
   /* ==== Catalogo ==== */
@@ -1595,6 +1620,12 @@
   // (tasto avanti del browser: l'indirizzo è già quello giusto).
   function apriScheda(b, modo){
     if(!b || !dlgLibro) return;
+    // Conta l'apertura chiesta dal visitatore, non il ritorno su una scheda
+    // con il tasto indietro ('nessuno'). Se la finestra è già aperta, il
+    // clic viene dagli altri libri dell'autore o del sottogenere.
+    if(modo !== 'nessuno'){
+      registraApertura(b.id, modo === 'replace' ? 'esterno' : (dlgLibro.open ? 'correlati' : 'catalogo'));
+    }
     const corpo = $('#bookBody');
     corpo.innerHTML = '';
     corpo.appendChild(contenutoScheda(b));
