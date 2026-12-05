@@ -93,6 +93,32 @@
   .pubblica .stato{flex:1;min-width:200px;line-height:1.5}
   .pubblica .stato .tag{margin-right:4px}
 
+  /* Clic verso gli store: tabella per editore, che sul telefono tiene solo
+     le colonne principali; il resto si legge nel dettaglio per titolo. */
+  .clic summary{cursor:pointer;font-weight:600;font-size:15px;padding:2px 0}
+  .clic .nota{font-size:12px;color:var(--muted);line-height:1.45;margin:12px 0 0}
+  .tabclic{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+  .tabclic th,.tabclic td{padding:9px 6px;border-bottom:1px solid var(--border);
+        text-align:right;vertical-align:top}
+  .tabclic th:first-child,.tabclic td:first-child{text-align:left;padding-left:0}
+  .tabclic th{font-weight:400;white-space:nowrap}
+  .tabclic th button{background:none;border:0;color:var(--muted);font:inherit;
+        font-size:12px;cursor:pointer;padding:4px 0}
+  .tabclic th button.on{color:var(--ink)}
+  .tabclic .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .tabclic .ed{background:none;border:0;color:var(--ink);font:inherit;
+        text-align:left;cursor:pointer;padding:2px 0;line-height:1.35}
+  .tabclic .ed::before{content:'▸ ';color:var(--muted)}
+  .tabclic .ed[aria-expanded="true"]::before{content:'▾ '}
+  .tabclic tr.dett td{background:#12141c;padding:2px 10px 6px;text-align:left}
+  .titoli{list-style:none;margin:0;padding:0}
+  .titoli li{display:flex;gap:10px;justify-content:space-between;padding:8px 0;
+        border-bottom:1px solid var(--border);font-size:13px;line-height:1.4}
+  .titoli li:last-child{border-bottom:none}
+  .titoli .t{min-width:0}
+  .titoli .n{white-space:nowrap;text-align:right;color:var(--muted)}
+  @media (max-width:560px){ .tabclic .ext{display:none} }
+
   .item{display:flex;gap:12px;align-items:flex-start;padding:12px 0;
         border-bottom:1px solid var(--border)}
   .item:last-child{border-bottom:none}
@@ -212,6 +238,33 @@
         <div id="meseEsito" class="small muted" style="margin-top:8px"></div>
       </div>
     </div>
+
+    <!-- Clic verso gli store: quante volte i visitatori hanno seguito i link
+         d'acquisto (store dell'editore e Amazon), per casa editrice. Chiuso
+         finche' non lo apri: legge le viste solo allora. -->
+    <details class="card clic" id="boxClic">
+      <summary>Clic verso gli store <span id="clicTotale" class="muted small"></span></summary>
+      <div class="actions">
+        <button id="btnClicAggiorna" class="btn small">Aggiorna</button>
+        <button id="btnClicCsvEditori" class="btn small">Esporta CSV editori</button>
+        <button id="btnClicCsvTitoli" class="btn small">Esporta CSV titoli</button>
+      </div>
+      <div id="clicStato" class="small muted" style="margin-top:12px"></div>
+      <table id="clicTabella" class="tabclic hidden">
+        <thead><tr>
+          <th><button type="button" data-ord="publisher">Editore</button></th>
+          <th><button type="button" data-ord="clic_totali">Totali</button></th>
+          <th><button type="button" data-ord="clic_ultimi_30_giorni">30 giorni</button></th>
+          <th class="ext"><button type="button" data-ord="clic_store_editore">Store ed.</button></th>
+          <th class="ext"><button type="button" data-ord="clic_amazon">Amazon</button></th>
+          <th class="ext"><button type="button" data-ord="numero_titoli_cliccati">Titoli</button></th>
+        </tr></thead>
+        <tbody id="clicCorpo"></tbody>
+      </table>
+      <p class="nota">Conteggio anonimo: al massimo un clic per libro e per store in ogni
+        sessione del browser. I clic dai browser in cui hai fatto l'accesso non contano.
+        Gli editori sono raggruppati con il nome attuale della scheda.</p>
+    </details>
 
     <div class="card">
       <div id="elenco"><div class="muted">Caricamento…</div></div>
@@ -425,7 +478,13 @@
     $('#btnEsci').classList.toggle('hidden', !utente);
     if(utente) $('#chiSono').textContent = utente.email;
 
-    if(!utente){ clearTimeout(pubblicaTimer); mostra('login'); return; }
+    if(!utente){
+      clearTimeout(pubblicaTimer);
+      // I clic letti restano dell'admin: all'uscita si dimenticano.
+      clicCaricati = false; clicEditori = []; clicTitoli = [];
+      $('#boxClic').open = false; $('#clicTotale').textContent = '';
+      mostra('login'); return;
+    }
 
     // Il token si rinnova da solo quando la scheda torna in primo piano:
     // senza questo controllo, ogni rientro riporterebbe all'elenco
@@ -1117,6 +1176,170 @@ Visto che è un esordio, se ti fa piacere possiamo organizzare un'intervista da 
     $('#meseEsito').textContent = esito.testo;
   });
   $('#btnMeseChiudi').addEventListener('click', chiudiAnteprimaMese);
+
+  /* ---------------- clic verso gli store ----------------
+     Legge le viste store_clicks_per_editore e store_clicks_per_titolo,
+     che il database fa leggere solo all'admin. Si caricano alla prima
+     apertura del riquadro e poi con "Aggiorna". */
+  let clicEditori = [], clicTitoli = [], clicCaricati = false;
+  let clicOrdine = { campo: 'clic_totali', verso: -1 };   // -1 = dal piu' alto
+
+  function numero(n){ return Number(n || 0).toLocaleString('it-IT'); }
+  function perEditore(a, b){
+    return String(a.publisher).localeCompare(String(b.publisher), 'it', { sensitivity: 'base' });
+  }
+
+  async function caricaClic(){
+    $('#clicStato').textContent = 'Caricamento…';
+    const [ed, ti] = await Promise.all([
+      supa.from('store_clicks_per_editore').select('*'),
+      supa.from('store_clicks_per_titolo').select('*')
+    ]);
+    const errore = ed.error || ti.error;
+    if(errore){ $('#clicStato').textContent = 'Non riesco a leggere i clic: ' + errore.message; return; }
+    clicEditori = ed.data || [];
+    clicTitoli  = ti.data || [];
+    clicCaricati = true;
+    disegnaClic();
+  }
+
+  function ordinaClic(righe){
+    const { campo, verso } = clicOrdine;
+    return righe.slice().sort((a, b) => campo === 'publisher'
+      ? perEditore(a, b) * verso
+      : (Number(a[campo]) - Number(b[campo])) * verso || perEditore(a, b));
+  }
+
+  function disegnaClic(){
+    const totale = clicEditori.reduce((s, r) => s + Number(r.clic_totali || 0), 0);
+    $('#clicTotale').textContent = clicCaricati ? '· ' + numero(totale) : '';
+    if(!clicEditori.length){
+      $('#clicStato').textContent = 'Nessun clic registrato finora.';
+      $('#clicTabella').classList.add('hidden');
+      return;
+    }
+    $('#clicStato').textContent = numero(totale) + ' clic in tutto, da '
+      + clicEditori.length + (clicEditori.length === 1 ? ' editore.' : ' editori.')
+      + ' Tocca un editore per vedere i titoli.';
+
+    $$('#clicTabella th').forEach(th => {
+      const b = th.querySelector('button');
+      const attivo = b.dataset.ord === clicOrdine.campo;
+      b.classList.toggle('on', attivo);
+      b.textContent = b.dataset.etichetta + (attivo ? (clicOrdine.verso < 0 ? ' ↓' : ' ↑') : '');
+      if(attivo) th.setAttribute('aria-sort', clicOrdine.verso < 0 ? 'descending' : 'ascending');
+      else th.removeAttribute('aria-sort');
+    });
+
+    const corpo = $('#clicCorpo');
+    corpo.innerHTML = '';
+    ordinaClic(clicEditori).forEach(r => {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'ed'; btn.textContent = r.publisher;
+      btn.setAttribute('aria-expanded', 'false');
+      btn.addEventListener('click', () => {
+        const aperto = tr.nextElementSibling && tr.nextElementSibling.classList.contains('dett');
+        if(aperto) tr.nextElementSibling.remove();
+        else tr.after(rigaTitoli(r.publisher));
+        btn.setAttribute('aria-expanded', aperto ? 'false' : 'true');
+      });
+      td.appendChild(btn); tr.appendChild(td);
+      [['clic_totali', ''], ['clic_ultimi_30_giorni', ''], ['clic_store_editore', 'ext'],
+       ['clic_amazon', 'ext'], ['numero_titoli_cliccati', 'ext']].forEach(([campo, classe]) => {
+        const c = document.createElement('td');
+        c.className = ('num ' + classe).trim();
+        c.textContent = numero(r[campo]);
+        tr.appendChild(c);
+      });
+      corpo.appendChild(tr);
+    });
+    $('#clicTabella').classList.remove('hidden');
+  }
+
+  // Dettaglio di un editore: i suoi titoli cliccati, dal piu' cliccato.
+  function rigaTitoli(publisher){
+    const tr = document.createElement('tr'); tr.className = 'dett';
+    const td = document.createElement('td'); td.colSpan = 6;
+    const ul = document.createElement('ul'); ul.className = 'titoli';
+    clicTitoli
+      .filter(t => t.publisher === publisher)
+      .sort((a, b) => (b.clic_totali - a.clic_totali)
+        || String(a.title).localeCompare(String(b.title), 'it', { sensitivity: 'base' }))
+      .forEach(t => {
+        const li = document.createElement('li');
+        const sx = document.createElement('div'); sx.className = 't';
+        const tit = document.createElement('div'); tit.textContent = '«' + (t.title || '') + '»';
+        const aut = document.createElement('div'); aut.className = 'muted'; aut.textContent = t.author || '';
+        sx.appendChild(tit); sx.appendChild(aut);
+        const dx = document.createElement('div'); dx.className = 'n';
+        const r1 = document.createElement('div');
+        r1.textContent = numero(t.clic_totali) + ' clic · ' + numero(t.clic_ultimi_30_giorni) + ' in 30 gg';
+        const r2 = document.createElement('div');
+        r2.textContent = numero(t.clic_store_editore) + ' store ed. · ' + numero(t.clic_amazon) + ' Amazon';
+        dx.appendChild(r1); dx.appendChild(r2);
+        li.appendChild(sx); li.appendChild(dx);
+        ul.appendChild(li);
+      });
+    td.appendChild(ul); tr.appendChild(td);
+    return tr;
+  }
+
+  $$('#clicTabella th button').forEach(b => {
+    b.dataset.etichetta = b.textContent;
+    b.addEventListener('click', () => {
+      const campo = b.dataset.ord;
+      if(clicOrdine.campo === campo) clicOrdine.verso = -clicOrdine.verso;
+      else clicOrdine = { campo, verso: campo === 'publisher' ? 1 : -1 };
+      disegnaClic();
+    });
+  });
+  $('#boxClic').addEventListener('toggle', () => {
+    if($('#boxClic').open && !clicCaricati) caricaClic();
+  });
+  $('#btnClicAggiorna').addEventListener('click', caricaClic);
+
+  // CSV per Excel in italiano: punto e virgola, e BOM perche' riconosca
+  // l'UTF-8 e le lettere accentate. Una cella che comincia con = + - @
+  // Excel la eseguirebbe come formula, e titoli ed editori possono arrivare
+  // dal modulo pubblico: si antepone un apostrofo.
+  function scaricaCsv(nome, intestazioni, righe){
+    const cella = v => {
+      let s = v == null ? '' : String(v);
+      if(/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+      return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    const testo = [intestazioni].concat(righe).map(r => r.map(cella).join(';')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + testo], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = nome;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+  // Data e ora locali in forma AAAA-MM-GG, comoda da ordinare nel foglio.
+  function dataLocale(d, conOra){
+    const s = d.toLocaleString('sv-SE');
+    return conOra ? s.slice(0, 16) : s.slice(0, 10);
+  }
+
+  $('#btnClicCsvEditori').addEventListener('click', () => {
+    if(!clicCaricati){ avvisa('I clic non sono ancora stati letti.', 'err'); return; }
+    scaricaCsv('clic-store-editori-' + dataLocale(new Date()) + '.csv',
+      ['Editore', 'Clic totali', 'Clic ultimi 30 giorni', 'Clic store editore', 'Clic Amazon', 'Titoli cliccati'],
+      ordinaClic(clicEditori).map(r => [r.publisher, r.clic_totali, r.clic_ultimi_30_giorni,
+        r.clic_store_editore, r.clic_amazon, r.numero_titoli_cliccati]));
+  });
+  $('#btnClicCsvTitoli').addEventListener('click', () => {
+    if(!clicCaricati){ avvisa('I clic non sono ancora stati letti.', 'err'); return; }
+    const righe = clicTitoli.slice().sort((a, b) => perEditore(a, b)
+      || (b.clic_totali - a.clic_totali)
+      || String(a.title).localeCompare(String(b.title), 'it', { sensitivity: 'base' }));
+    scaricaCsv('clic-store-titoli-' + dataLocale(new Date()) + '.csv',
+      ['Editore', 'Titolo', 'Autore', 'Clic totali', 'Clic ultimi 30 giorni', 'Clic store editore', 'Clic Amazon', 'Ultimo clic'],
+      righe.map(t => [t.publisher, t.title, t.author, t.clic_totali, t.clic_ultimi_30_giorni,
+        t.clic_store_editore, t.clic_amazon, t.ultimo_clic ? dataLocale(new Date(t.ultimo_clic), true) : '']));
+  });
 
   /* ---------------- editor ---------------- */
   function disegnaEtichette(){
