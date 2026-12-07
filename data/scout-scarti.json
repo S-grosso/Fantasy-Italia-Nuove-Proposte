@@ -780,5 +780,23 @@
     "url": "https://giunti.it/products/unoscura-marea-saft-allison-9791223208861",
     "motivo": "L'autore (Allison Saft) non è italiano",
     "data": "2026-12-04"
+  },
+  {
+    "chiave": "packbartlett",
+    "titolo": "Pack Bartlett",
+    "autore": "",
+    "editore": "La nuova carne Edizioni",
+    "url": "https://www.lanuovacarne.it/negozio/pack-bartlett/",
+    "motivo": "L'autore (Matthew M. Bartlett) è statunitense e l'opera appartiene al genere horror/weird.",
+    "data": "2026-12-07"
+  },
+  {
+    "chiave": "uccellonelgusciolacittadeijinn",
+    "titolo": "Uccello nel guscio + La città dei jinn",
+    "autore": "Gianni De Martino",
+    "editore": "La nuova carne Edizioni",
+    "url": "https://www.lanuovacarne.it/negozio/uccello-nel-guscio-la-citta-dei-jinn/",
+    "motivo": "Non è un romanzo fantasy, ma un'antologia saggistico-letteraria unita a un testo di narrativa mainstream/psichedelica.",
+    "data": "2026-12-07"
   }
 ]
