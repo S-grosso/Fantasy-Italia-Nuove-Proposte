@@ -798,5 +798,23 @@
     "url": "https://www.lanuovacarne.it/negozio/uccello-nel-guscio-la-citta-dei-jinn/",
     "motivo": "Non è un romanzo fantasy, ma un'antologia saggistico-letteraria unita a un testo di narrativa mainstream/psichedelica.",
     "data": "2026-12-07"
+  },
+  {
+    "chiave": "dialogodiunsibaritacolsuoguardianoandreabarnabaparise",
+    "titolo": "Dialogo di un Sibarita col suo Guardiano",
+    "autore": "Andrea Barnaba Parise",
+    "editore": "Aculei Edizioni",
+    "url": "https://www.aculei.it/prodotto/andrea-barnaba-parise-dialogo-di-un-sibarita-col-suo-guardiano-aculei-edizioni/",
+    "motivo": "Si tratta di un'opera narrativa di natura filosofica e introspettiva, priva di elementi fantasy.",
+    "data": "2026-12-10"
+  },
+  {
+    "chiave": "tenebrefutureottocentocarnista",
+    "titolo": "Tenebre Future + Ottocentocarnista",
+    "autore": "",
+    "editore": "La nuova carne Edizioni",
+    "url": "https://www.lanuovacarne.it/negozio/tenebre-future-ottocentocarnista/",
+    "motivo": "Si tratta di un bundle/raccolta di antologie di racconti vari di genere weird/horror/fantascienza, non di un romanzo singolo fantasy.",
+    "data": "2026-12-10"
   }
 ]
