@@ -816,5 +816,14 @@
     "url": "https://www.lanuovacarne.it/negozio/tenebre-future-ottocentocarnista/",
     "motivo": "Si tratta di un bundle/raccolta di antologie di racconti vari di genere weird/horror/fantascienza, non di un romanzo singolo fantasy.",
     "data": "2026-12-10"
+  },
+  {
+    "chiave": "alibi",
+    "titolo": "Alibi",
+    "autore": "Sue Grafton",
+    "editore": "Agenzia Alcatraz",
+    "url": "https://www.agenziaalcatraz.it/prodotto/alibi/",
+    "motivo": "Non si tratta di un romanzo fantasy, bensì di un thriller/giallo senza elementi magici o soprannaturali, e l'autrice non è italiana.",
+    "data": "2026-12-14"
   }
 ]
