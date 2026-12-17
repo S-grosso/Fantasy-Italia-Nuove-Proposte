@@ -1,8 +1,14 @@
-/* Carosello Instagram — solo per il pannello di moderazione.
+/* Carosello Instagram — solo per i pannelli di moderazione.
 
-   Lo include soltanto catalogo-admin.html, dopo l'accesso: nessuna pagina
-   pubblica lo richiama. Disegna nel browser tre immagini 1080x1350 per un
-   carosello:
+   Lo includono soltanto catalogo-admin.html e news-admin.html: nessuna
+   pagina pubblica lo richiama. Contiene solo codice di disegno: niente dati,
+   indirizzi email o chiavi, perche' e' un file statico che chiunque ne
+   conosca l'indirizzo puo' scaricare. I dati arrivano dai pannelli, dopo
+   l'accesso.
+
+   Per un articolo (news-admin.html, piu' sotto) prepara un'apertura e le
+   slide del testo. Per un libro disegna nel browser tre immagini 1080x1350
+   per un carosello:
      1. il gancio: il libro in una frase e "Per chi ha amato: ...", sui
         colori della copertina sfocata;
      2. la scheda: l'immagine che scripts/immagini_social.py prepara per ogni
@@ -649,6 +655,620 @@
     return righe.join('\n');
   }
 
+  /* ---------------- articoli: dal testo alle slide ----------------
+     Il carosello di un articolo e' fatto soprattutto di slide di testo. Qui
+     c'e' solo la logica: dall'HTML dell'editor si ricavano i blocchi
+     (paragrafi, titoletti, voci di elenco) con i loro tratti di stile, e i
+     blocchi si dividono in slide. Il disegno sta piu' sotto. */
+
+  // Circa 300 caratteri per slide, fino a 330 pur di non spezzare un
+  // paragrafo o una frase: e' la misura che si legge senza fermarsi.
+  const ARTICOLO_SLIDE = 300;
+  const ARTICOLO_MASSIMO = 330;
+
+  // Gli elementi che nell'HTML mandano a capo; tutto il resto e' testo in linea.
+  const TAG_BLOCCO = /^(P|DIV|H[1-6]|LI|UL|OL|BLOCKQUOTE|PRE|SECTION|ARTICLE|HEADER|FOOTER|FIGURE|FIGCAPTION|TABLE|THEAD|TBODY|TR|TD|TH|DL|DT|DD|HR)$/;
+
+  // Gli spazi come li tratta l'HTML: ogni sequenza di spazi, a capo e spazi
+  // fissi vale uno spazio solo, anche a cavallo di due stili ("<b>parola </b>
+  // altra" non deve dare due spazi); niente spazi in testa e in coda al blocco.
+  // I tratti vicini con lo stesso stile si uniscono.
+  function ripulisciTratti(tratti){
+    const out = [];
+    let dopoSpazio = true;   // in testa al blocco lo spazio si scarta
+    for(const r of tratti){
+      let t = r.t.replace(/\s+/g, ' ');
+      if(dopoSpazio) t = t.replace(/^ /, '');
+      if(!t) continue;
+      dopoSpazio = t.endsWith(' ');
+      const ultimo = out[out.length - 1];
+      if(ultimo && ultimo.grassetto === r.grassetto && ultimo.corsivo === r.corsivo) ultimo.t += t;
+      else out.push({ t, grassetto: r.grassetto, corsivo: r.corsivo });
+    }
+    while(out.length){
+      const u = out[out.length - 1];
+      u.t = u.t.replace(/ $/, '');
+      if(u.t) break;
+      out.pop();
+    }
+    return out;
+  }
+
+  function testoDi(tratti){
+    return tratti.map(r => r.t).join('');
+  }
+
+  // html: il corpo dell'editor, gia' passato da ripulisciHtml.
+  // Restituisce i blocchi nell'ordine dell'articolo, ognuno
+  // { tipo: 'paragrafo' | 'titoletto' | 'voce', tratti: [{ t, grassetto, corsivo }] }.
+  // Dei link resta il testo; il sottolineato e' testo normale; le immagini
+  // non entrano nel carosello, e un avviso lo dice.
+  function blocchiArticolo(html){
+    const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    const blocchi = [];
+    let immagini = 0;
+    let corrente = null;
+
+    const chiudi = () => {
+      if(corrente){
+        const tratti = ripulisciTratti(corrente.tratti);
+        if(tratti.length) blocchi.push({ tipo: corrente.tipo, tratti });
+      }
+      corrente = null;
+    };
+    const scrivi = (tipo, t, stile) => {
+      if(!corrente) corrente = { tipo, tratti: [] };
+      corrente.tratti.push({ t, grassetto: stile.grassetto, corsivo: stile.corsivo });
+    };
+
+    function visita(nodo, tipo, stile){
+      for(const n of nodo.childNodes){
+        if(n.nodeType === Node.TEXT_NODE){ scrivi(tipo, n.nodeValue, stile); continue; }
+        if(n.nodeType !== Node.ELEMENT_NODE) continue;
+        const tag = n.tagName;
+        if(tag === 'IMG'){ immagini++; continue; }
+        if(tag === 'BR'){
+          // In un paragrafo un a capo ne comincia un altro. In un titoletto o
+          // in una voce vale come spazio: la voce deve restare una.
+          if(tipo === 'paragrafo') chiudi(); else scrivi(tipo, ' ', stile);
+          continue;
+        }
+        if(TAG_BLOCCO.test(tag)){
+          // Un <p> dentro un <li> (succede incollando da un documento) resta
+          // una voce: il tipo passa ai blocchi annidati.
+          const figlio = /^H[1-6]$/.test(tag) ? 'titoletto' : tag === 'LI' ? 'voce' : tipo;
+          chiudi();
+          visita(n, figlio, stile);
+          chiudi();
+          continue;
+        }
+        visita(n, tipo, {
+          grassetto: stile.grassetto || tag === 'B' || tag === 'STRONG',
+          corsivo: stile.corsivo || tag === 'I' || tag === 'EM'
+        });
+      }
+    }
+    visita(doc.body, 'paragrafo', { grassetto: false, corsivo: false });
+    chiudi();
+
+    const avvisi = [];
+    if(immagini) avvisi.push(immagini === 1
+      ? 'L\'articolo ha un\'immagine: nel carosello non compare.'
+      : 'L\'articolo ha ' + immagini + ' immagini: nel carosello non compaiono.');
+    return { blocchi, avvisi };
+  }
+
+  // Abbreviazioni il cui punto non chiude la frase: "vol. II", "pag. 12",
+  // "dott. Rossi". Le iniziali ("Jessica D. Otto") e le sigle con i punti
+  // ("a.C.") si riconoscono a parte. "ecc." non c'e': chiude la frase quando
+  // dopo viene una maiuscola, come ogni altro punto.
+  const ABBREVIAZIONI = new Set(['vol', 'voll', 'pag', 'pagg', 'p', 'pp', 'cap', 'capp', 'n', 'nn', 'nr',
+    'ed', 'edd', 'trad', 'cfr', 'es', 'fig', 'tab', 'art', 'sez', 'cit', 'op', 'ca', 'dott', 'dr', 'sig',
+    'sigg', 'prof', 'ing', 'avv', 'arch', 'mons', 'sen', 'on', 'st', 'sr', 'jr', 'mr', 'mrs', 'ms', 'vs']);
+
+  function eAbbreviazione(parola){
+    if(!parola) return false;
+    if(/^\p{Lu}$/u.test(parola)) return true;                     // un'iniziale
+    if(/^(\p{L}{1,3}\.)+\p{L}{1,3}$/u.test(parola)) return true;  // a.C., U.S.A.
+    return ABBREVIAZIONI.has(parola.toLowerCase());
+  }
+
+  // Le virgolette aperte e non ancora chiuse fino a quel punto del testo.
+  function dentroVirgolette(testo){
+    const conta = re => (testo.match(re) || []).length;
+    return conta(/[«“]/g) > conta(/[»”]/g) || conta(/"/g) % 2 === 1;
+  }
+
+  // Dove finiscono le frasi di un blocco: le posizioni subito dopo il segno
+  // che le chiude (con le virgolette o la parentesi che lo seguono). Non sono
+  // fine frase: i punti delle abbreviazioni e delle iniziali; un punto, un
+  // "?" o un "!" seguiti da una minuscola («Vieni.» disse); i punti dentro
+  // virgolette ancora aperte. I punti dei numeri ("3.5") non hanno uno spazio
+  // dopo, quindi non sono candidati. Se nel blocco le virgolette non sono in
+  // pari, la regola delle virgolette si salta: una virgoletta dimenticata
+  // renderebbe il resto del blocco una frase sola.
+  function finiFrase(testo){
+    const conta = re => (testo.match(re) || []).length;
+    const pari = conta(/[«“]/g) === conta(/[»”]/g) && conta(/"/g) % 2 === 0;
+    const fini = [];
+    const re = /[.!?…]+["»”’)\]]*(?=\s)/g;
+    let m;
+    while((m = re.exec(testo))){
+      const fine = m.index + m[0].length;
+      const dopo = testo.slice(fine).replace(/^\s+["«“'(\[]*/, '');
+      if(/^\p{Ll}/u.test(dopo)) continue;
+      if(m[0].startsWith('.') && !/^\.{2,}/.test(m[0])){
+        const parola = /[\p{L}\p{N}.]*$/u.exec(testo.slice(0, m.index))[0];
+        if(eAbbreviazione(parola)) continue;
+      }
+      if(pari && dentroVirgolette(testo.slice(0, fine))) continue;
+      fini.push(fine);
+    }
+    return fini;
+  }
+
+  // Le frasi di un blocco come intervalli [inizio, fine) del testo; fra una
+  // frase e l'altra resta solo lo spazio.
+  function frasiDi(testo){
+    const frasi = [];
+    let da = 0;
+    for(const fine of finiFrase(testo)){
+      frasi.push([da, fine]);
+      da = fine + /^\s*/.exec(testo.slice(fine))[0].length;
+    }
+    frasi.push([da, testo.length]);
+    return frasi;
+  }
+
+  // Divide una sequenza in gruppi consecutivi: prima il numero piu' piccolo
+  // di gruppi, poi, a parita', i gruppi di lunghezza piu' simile (la somma
+  // dei quadrati piu' bassa). Un gruppo e' ammesso se non supera
+  // ARTICOLO_MASSIMO o se e' fatto di un elemento solo, che non si puo'
+  // dividere. lunghezza(i, j): quella del gruppo dagli elementi i a j-1.
+  // Restituisce gli intervalli [i, j).
+  function gruppiMigliori(n, lunghezza){
+    const migliore = [{ costo: 0, da: -1 }];
+    for(let j = 1; j <= n; j++){
+      migliore[j] = null;
+      for(let i = 0; i < j; i++){
+        if(!migliore[i]) continue;
+        const l = lunghezza(i, j);
+        if(j - i > 1 && l > ARTICOLO_MASSIMO) continue;
+        // Il numero di gruppi pesa piu' di qualunque differenza di lunghezza.
+        const costo = migliore[i].costo + 1e12 + l * l;
+        if(!migliore[j] || costo < migliore[j].costo) migliore[j] = { costo, da: i };
+      }
+    }
+    const gruppi = [];
+    for(let j = n; j > 0; j = migliore[j].da) gruppi.unshift([migliore[j].da, j]);
+    return gruppi;
+  }
+
+  // Il pezzo [da, a) del testo di un blocco, con i suoi stili.
+  function tagliaTratti(tratti, da, a){
+    const out = [];
+    let pos = 0;
+    for(const r of tratti){
+      const i = Math.max(da, pos), f = Math.min(a, pos + r.t.length);
+      if(i < f) out.push({ t: r.t.slice(i - pos, f - pos), grassetto: r.grassetto, corsivo: r.corsivo });
+      pos += r.t.length;
+    }
+    return out;
+  }
+
+  // Un blocco che introduce il successivo e deve restare con lui, come un
+  // titoletto. Nell'editor molti titoletti sono paragrafi in grassetto
+  // ("Le motivazioni") o semplici ("Introduzione"), e le liste si aprono con
+  // una riga che finisce con i due punti ("Sono obbligatori:"): trattati come
+  // paragrafi, restavano in fondo a una slide con il loro seguito nella
+  // successiva. Si riconoscono cosi': finiscono con i due punti, oppure sono
+  // brevi e senza punteggiatura finale.
+  const INTRODUZIONE_BREVE = 80;
+  function introduce(testo){
+    if(/:["»”’)\]]*$/.test(testo)) return true;
+    return testo.length <= INTRODUZIONE_BREVE && !/[.!?…;,]["»”’)\]]*$/.test(testo);
+  }
+
+  // Divide i blocchi dell'articolo (tutti o quelli scelti) in slide di
+  // testo. Un paragrafo lungo si divide in parti di lunghezza simile, a fine
+  // frase; i blocchi brevi vicini stanno nella stessa slide se ci entrano; un
+  // titoletto sta sempre con il testo che lo segue. Una frase piu' lunga di
+  // ARTICOLO_MASSIMO resta intera, e la sua slide e' segnata troppoLunga.
+  // Ogni slide: { pezzi: [{ blocco, tipo, tratti, parte, parti }], lunghezza, troppoLunga }.
+  // parte e parti dicono quale pezzo di un blocco diviso e': la parte 2 di
+  // una voce d'elenco, per esempio, non ha di nuovo il pallino.
+  function dividiArticolo(blocchi){
+    const pezzi = [];
+    let apertura = 0;   // i caratteri dei blocchi appena passati che apriranno la stessa slide
+    blocchi.forEach((b, k) => {
+      const testo = testoDi(b.tratti);
+      if(b.tipo === 'titoletto'){
+        pezzi.push({ blocco: k, tipo: b.tipo, tratti: b.tratti, parte: 1, parti: 1, lunghezza: testo.length, apre: true });
+        apertura += testo.length;
+        return;
+      }
+      const frasi = frasiDi(testo);
+      // Cio' che apre il blocco (un titoletto, per esempio) conta con la
+      // prima parte: insieme devono stare in una slide.
+      const parti = gruppiMigliori(frasi.length, (i, j) => frasi[j - 1][1] - frasi[i][0] + (i === 0 ? apertura : 0));
+      const apre = introduce(testo);
+      parti.forEach(([i, j], p) => {
+        const da = frasi[i][0], a = frasi[j - 1][1];
+        pezzi.push({ blocco: k, tipo: b.tipo, tratti: tagliaTratti(b.tratti, da, a), parte: p + 1, parti: parti.length,
+                     lunghezza: a - da, apre: apre && p === parti.length - 1 });
+      });
+      apertura = !apre ? 0 : parti.length === 1 ? apertura + testo.length : pezzi[pezzi.length - 1].lunghezza;
+    });
+
+    // Le unita' che non si separano: cio' che apre (uno o piu' titoletti,
+    // una riga che introduce) con il pezzo che lo segue.
+    const unita = [];
+    let inAttesa = [];
+    for(const p of pezzi){
+      inAttesa.push(p);
+      if(!p.apre){ unita.push(inAttesa); inAttesa = []; }
+    }
+    // I titoletti in fondo, senza testo dopo, restano fuori: da soli o in
+    // fondo a una slide non introdurrebbero niente. Una riga normale che
+    // finisce con i due punti resta, perche' e' testo dell'articolo.
+    let titolettoFinale = false;
+    while(inAttesa.length && inAttesa[inAttesa.length - 1].tipo === 'titoletto'){ inAttesa.pop(); titolettoFinale = true; }
+    if(inAttesa.length) unita.push(inAttesa);
+
+    const lunghezzaUnita = u => u.reduce((s, p) => s + p.lunghezza, 0);
+    const somme = [0];
+    unita.forEach((u, i) => { somme[i + 1] = somme[i] + lunghezzaUnita(u); });
+    const gruppi = gruppiMigliori(unita.length, (i, j) => somme[j] - somme[i]);
+
+    const slide = gruppi.map(([i, j]) => {
+      const scelti = unita.slice(i, j).flat();
+      const lunghezza = somme[j] - somme[i];
+      return {
+        pezzi: scelti.map(p => ({ blocco: p.blocco, tipo: p.tipo, tratti: p.tratti, parte: p.parte, parti: p.parti })),
+        lunghezza,
+        troppoLunga: lunghezza > ARTICOLO_MASSIMO
+      };
+    });
+
+    const avvisi = [];
+    slide.forEach((s, i) => {
+      if(s.troppoLunga) avvisi.push('Slide ' + (i + 1) + ': ' + s.lunghezza + ' caratteri, oltre il limite di ' + ARTICOLO_MASSIMO
+        + ', per una frase che non si può dividere: resta intera.');
+    });
+    if(titolettoFinale) avvisi.push('Il testo finisce con un titoletto senza niente dopo: nel carosello non compare.');
+    return { slide, avvisi };
+  }
+
+  /* ---------------- articoli: il disegno ---------------- */
+
+  // La dicitura in alto nella slide di apertura: una costante sola, da
+  // cambiare qui.
+  const ARTICOLO_DICITURA = 'NUOVO ARTICOLO';
+
+  // I colori della pastiglia del sottogenere: GENERE e GENERE_BORDO in
+  // immagini_social.py, .tag.genre nel sito.
+  const GENERE = '#c9a0ff';
+  const GENERE_BORDO = '#5a3d8a';
+
+  // Corsivo e grassetto corsivo, dalla stessa release 2.37 degli altri due.
+  // Servono solo agli articoli e si caricano solo per loro: gli altri
+  // caroselli non hanno corsivi. Senza queste facce il browser inclinerebbe
+  // il tondo da se', con lettere diverse da quelle del sito.
+  let corsiviPronti = null;
+
+  function caricaCorsivi(){
+    if(!corsiviPronti){
+      corsiviPronti = (async () => {
+        const facce = [
+          new FontFace(FAMIGLIA, 'url(/fonts/DejaVuSans-Oblique.ttf)', { weight: '400', style: 'italic' }),
+          new FontFace(FAMIGLIA, 'url(/fonts/DejaVuSans-BoldOblique.ttf)', { weight: '700', style: 'italic' })
+        ];
+        await Promise.all(facce.map(f => f.load().then(() => document.fonts.add(f))));
+        await document.fonts.ready;
+      })().catch(e => { corsiviPronti = null; throw e; });
+    }
+    return corsiviPronti;
+  }
+
+  function fontTratto(r, misura){
+    return (r.corsivo ? 'italic ' : '') + (r.grassetto ? 'bold ' : '') + misura + 'px "' + FAMIGLIA + '", Verdana, sans-serif';
+  }
+
+  // Le misure del carattere delle slide di testo: la piu' grande con cui ci
+  // stanno tutte, fra 48 e 34. Sotto i 34 si scende solo per la slide che
+  // non ci sta, fino a 24, con un avviso: troncare il testo dell'articolo
+  // non e' mai ammesso.
+  const ARTICOLO_MISURA_MAX = 48;
+  const ARTICOLO_MISURA_MIN = 34;
+  const ARTICOLO_MISURA_ULTIMA = 24;
+  const ARTICOLO_INTERLINEA = 1.45;
+
+  // Lo spazio del testo nelle slide: sotto la testata (titolo e numero) e
+  // sopra il marchio. ALTO_MARCHIO ripete i conti di marchio(): tre righe
+  // da 26, 32 e 26 px, e il filo 28 px sopra.
+  const ALTO_MARCHIO = altezzaRiga(26) + altezzaRiga(32) + altezzaRiga(26);
+  const TESTO_ALTO = MARGINE + 100;
+  const TESTO_BASSO = A - MARGINE - ALTO_MARCHIO - 28 - 50;
+
+  // Le parole di un pezzo di testo. Una parola e' tutto cio' che sta fra
+  // due spazi, anche a cavallo di due stili: in "**Sud**," la virgola in
+  // tondo resta attaccata al grassetto e non puo' finire a capo da sola.
+  // spazio e' il tratto dello spazio che precede la parola, misurato con il
+  // suo stile.
+  function paroleDi(tratti){
+    const parole = [];
+    let corrente = null, spazio = null;
+    for(const r of tratti){
+      for(const t of r.t.split(/( )/)){
+        if(!t) continue;
+        if(t === ' '){
+          if(corrente){ parole.push(corrente); corrente = null; }
+          spazio = r;
+          continue;
+        }
+        if(!corrente) corrente = { frammenti: [], spazio: parole.length ? spazio : null };
+        corrente.frammenti.push({ t, grassetto: r.grassetto, corsivo: r.corsivo });
+      }
+    }
+    if(corrente) parole.push(corrente);
+    return parole;
+  }
+
+  function larghezzaDi(ctx, r, t, misura){
+    ctx.font = fontTratto(r, misura);
+    return ctx.measureText(t).width;
+  }
+
+  // Le righe di un pezzo: a capo il piu' tardi possibile, misurando ogni
+  // frammento con il suo stile. Una parola piu' larga della riga resta da sola.
+  function righeDi(ctx, parole, misura, larghezza){
+    const righe = [];
+    let riga = [], occupato = 0;
+    for(const p of parole){
+      const w = p.frammenti.reduce((s, f) => s + larghezzaDi(ctx, f, f.t, misura), 0);
+      const spazio = p.spazio ? larghezzaDi(ctx, p.spazio, ' ', misura) : 0;
+      if(riga.length && occupato + spazio + w > larghezza){ righe.push(riga); riga = []; occupato = 0; }
+      const prima = riga.length ? spazio : 0;
+      riga.push({ parola: p, prima });
+      occupato += prima + w;
+    }
+    if(riga.length) righe.push(riga);
+    return righe;
+  }
+
+  // L'impaginazione di una slide a una data misura: le righe di ogni pezzo,
+  // con rientro e distanza dal pezzo prima, e l'altezza totale. I titoletti
+  // sono sempre in grassetto; le voci d'elenco rientrano, e solo la prima
+  // parte di una voce divisa ha il pallino.
+  function impagina(ctx, s, misura){
+    const passo = Math.round(misura * ARTICOLO_INTERLINEA);
+    const elementi = [];
+    let alto = 0;
+    s.pezzi.forEach((p, i) => {
+      const tratti = p.tipo === 'titoletto' ? p.tratti.map(r => ({ t: r.t, grassetto: true, corsivo: r.corsivo })) : p.tratti;
+      const rientro = p.tipo === 'voce' ? Math.round(misura * 1.1) : 0;
+      const prima = !i ? 0
+        : s.pezzi[i - 1].tipo === 'titoletto' || (p.tipo === 'voce' && s.pezzi[i - 1].tipo === 'voce') ? Math.round(misura * 0.3)
+        : Math.round(misura * 0.6);
+      const righe = righeDi(ctx, paroleDi(tratti), misura, UTILE - rientro);
+      elementi.push({ pezzo: p, righe, rientro, prima });
+      alto += prima + righe.length * passo;
+    });
+    return { misura, passo, elementi, alto };
+  }
+
+  function slideTestoArticolo(copertina, titolo, imp, n, totale){
+    const { c, ctx } = nuovaTela();
+    // Lo stesso velo fitto delle prime righe: c'e' un testo lungo da leggere.
+    sfondo(ctx, copertina, 0.88);
+    marchio(ctx);
+
+    // La testata: il titolo dell'articolo in piccolo e il numero della slide.
+    ctx.textAlign = 'right';
+    ctx.font = font(700, 26); ctx.fillStyle = ACCENTO;
+    const numero = n + '/' + totale;
+    ctx.fillText(numero, L - MARGINE, MARGINE);
+    const spazioTitolo = UTILE - ctx.measureText(numero).width - 30;
+    const t = rigaCheSta(ctx, titolo, 700, 26, 20, spazioTitolo);
+    ctx.textAlign = 'left';
+    ctx.font = font(700, t.misura); ctx.fillStyle = SPENTO;
+    ctx.fillText(t.t, MARGINE, MARGINE + (26 - t.misura) / 2);
+    ctx.strokeStyle = ACCENTO; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(MARGINE, MARGINE + 52); ctx.lineTo(MARGINE + 60, MARGINE + 52); ctx.stroke();
+
+    // Il testo, al centro dello spazio fra la testata e il marchio.
+    let y = TESTO_ALTO + Math.max(0, (TESTO_BASSO - TESTO_ALTO - imp.alto) / 2);
+    for(const el of imp.elementi){
+      y += el.prima;
+      const titoletto = el.pezzo.tipo === 'titoletto';
+      el.righe.forEach((riga, k) => {
+        if(!k && el.pezzo.tipo === 'voce' && el.pezzo.parte === 1){
+          ctx.font = font(700, imp.misura); ctx.fillStyle = ACCENTO;
+          ctx.fillText('•', MARGINE, y);
+        }
+        let x = MARGINE + el.rientro;
+        ctx.fillStyle = titoletto ? ACCENTO : INCHIOSTRO;
+        for(const { parola, prima } of riga){
+          x += prima;
+          for(const f of parola.frammenti){
+            ctx.font = fontTratto(f, imp.misura);
+            ctx.fillText(f.t, x, y);
+            x += ctx.measureText(f.t).width;
+          }
+        }
+        y += imp.passo;
+      });
+    }
+    return c;
+  }
+
+  // Le pastiglie della card (sottogenere, esordio), come in
+  // immagini_social.py: contorno e testo colorati, a capo se non stanno su
+  // una riga. Con disegna falso misura soltanto. Restituisce l'altezza.
+  function pastiglie(ctx, voci, x, y, larghezza, disegna){
+    if(!voci.length) return 0;
+    const MISURA = 22, ALTO = altezzaRiga(MISURA) + 14, SPAZIO = 12;
+    ctx.font = font(700, MISURA);
+    ctx.textAlign = 'left';
+    let cx = x, cy = y;
+    for(const [testo0, colore, bordo] of voci){
+      let testo = testo0;
+      while(ctx.measureText(testo).width + 36 > larghezza && testo.length > 4) testo = testo.slice(0, -2).trimEnd() + '…';
+      const w = ctx.measureText(testo).width + 36;
+      if(cx > x && cx + w > x + larghezza){ cx = x; cy += ALTO + SPAZIO; }
+      if(disegna){
+        rettangoloTondo(ctx, cx, cy, w, ALTO, ALTO / 2);
+        ctx.strokeStyle = bordo; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = colore; ctx.fillText(testo, cx + 18, cy + 7);
+      }
+      cx += w + SPAZIO;
+    }
+    return cy + ALTO - y;
+  }
+
+  // La book-card orizzontale dell'apertura, disegnata da capo con i dati
+  // della scheda: la copertina intera a sinistra; a destra titolo, autore,
+  // editore e anno, sottogenere ed esordio. Non si usa l'immagine di
+  // social_url: ripeterebbe il marchio, e ridotta a questa misura i suoi
+  // testi non si leggerebbero. Il riquadro sta con il fondo appena sopra
+  // fondo; restituisce dove comincia in alto.
+  function cardOrizzontale(ctx, libro, copertina, fondo){
+    const PAD = 32, ALTO_COPERTINA = 360;
+    let wCop = 0;
+    if(copertina) wCop = Math.min(260, Math.round(ALTO_COPERTINA * copertina.width / copertina.height));
+    const x0 = MARGINE, xTesto = x0 + PAD + (wCop ? wCop + 36 : 0);
+    const larghezza = x0 + UTILE - PAD - xTesto;
+
+    const titolo = adatta(ctx, libro.titolo || '', { peso: 700, max: 40, min: 28, larghezza, altezza: 3 * altezzaRiga(40), maxRighe: 3, bilancia: true });
+    const autore = libro.autore ? rigaCheSta(ctx, libro.autore, 400, 30, 22, larghezza) : null;
+    const edizione = [libro.editore, libro.anno].filter(Boolean).join(', ');
+    const riga2 = edizione ? rigaCheSta(ctx, edizione, 400, 26, 20, larghezza) : null;
+    const voci = [];
+    const genere = String(libro.genere || '').trim().toLowerCase();
+    if(genere) voci.push([genere, GENERE, GENERE_BORDO]);
+    if(libro.esordio) voci.push(['ESORDIO', ACCENTO, ACCENTO]);
+    const altoPastiglie = pastiglie(ctx, voci, 0, 0, larghezza, false);
+    const altoTesto = titolo.alto + (autore ? 14 + altezzaRiga(autore.misura) : 0)
+      + (riga2 ? 6 + altezzaRiga(riga2.misura) : 0) + (altoPastiglie ? 24 + altoPastiglie : 0);
+    const alto = Math.max(wCop ? ALTO_COPERTINA : 0, altoTesto) + 2 * PAD;
+    const y0 = fondo - alto;
+
+    // Il riquadro: fondo scuro semitrasparente e filo, come un ritaglio della card.
+    ctx.save();
+    rettangoloTondo(ctx, x0, y0, UTILE, alto, 24);
+    ctx.fillStyle = 'rgba(15,16,19,0.72)'; ctx.fill();
+    ctx.strokeStyle = BORDO; ctx.lineWidth = 2; ctx.stroke();
+    ctx.restore();
+    if(wCop) copertinaIn(ctx, copertina, x0 + PAD, y0 + (alto - ALTO_COPERTINA) / 2, wCop, ALTO_COPERTINA, 12);
+
+    let y = y0 + (alto - altoTesto) / 2;
+    ctx.textAlign = 'left';
+    ctx.font = font(700, titolo.misura); ctx.fillStyle = INCHIOSTRO;
+    for(const r of titolo.righe){ ctx.fillText(r.t, xTesto, y); y += altezzaRiga(titolo.misura); }
+    if(autore){
+      y += 14;
+      ctx.font = font(400, autore.misura); ctx.fillStyle = INCHIOSTRO;
+      ctx.fillText(autore.t, xTesto, y); y += altezzaRiga(autore.misura);
+    }
+    if(riga2){
+      y += 6;
+      ctx.font = font(400, riga2.misura); ctx.fillStyle = SPENTO;
+      ctx.fillText(riga2.t, xTesto, y); y += altezzaRiga(riga2.misura);
+    }
+    if(altoPastiglie) pastiglie(ctx, voci, xTesto, y + 24, larghezza, true);
+    return y0;
+  }
+
+  // La slide di apertura: deve dire subito "articolo" e non confondersi con
+  // la card del libro, che ha la copertina grande al centro. In alto la
+  // dicitura in una pastiglia piena; sotto il titolo dell'articolo in
+  // grande, a sinistra; in basso la book-card orizzontale, piccola; il
+  // marchio in fondo. Senza libro: sfondo neutro con l'alone d'accento,
+  // come l'immagine d'insieme del mese, e il titolo prende lo spazio.
+  function slideAperturaArticolo(titolo, libro, copertina){
+    const { c, ctx } = nuovaTela();
+    if(copertina) sfondo(ctx, copertina, 0.80);
+    else {
+      ctx.fillStyle = FONDO; ctx.fillRect(0, 0, L, A);
+      const alone = ctx.createRadialGradient(CENTRO, A * 0.4, 50, CENTRO, A * 0.4, 760);
+      alone.addColorStop(0, 'rgba(122,166,255,0.16)');
+      alone.addColorStop(1, 'rgba(122,166,255,0)');
+      ctx.fillStyle = alone; ctx.fillRect(0, 0, L, A);
+    }
+    const filo = marchio(ctx);
+
+    // La dicitura: pastiglia piena nel colore d'accento, testo scuro.
+    const MISURA = 30, ALTO = altezzaRiga(MISURA) + 26;
+    ctx.font = font(700, MISURA);
+    const w = ctx.measureText(ARTICOLO_DICITURA).width + 56;
+    rettangoloTondo(ctx, MARGINE, MARGINE, w, ALTO, ALTO / 2);
+    ctx.fillStyle = ACCENTO; ctx.fill();
+    ctx.textAlign = 'left'; ctx.fillStyle = FONDO;
+    ctx.fillText(ARTICOLO_DICITURA, MARGINE + 28, MARGINE + 13);
+
+    const basso = libro ? cardOrizzontale(ctx, libro, copertina, filo - 50) - 50 : filo - 60;
+    const alto = MARGINE + ALTO + 50;
+    const t = adatta(ctx, titolo || '', { peso: 700, max: libro ? 84 : 96, min: 48, larghezza: UTILE, altezza: basso - alto, bilancia: true });
+    let y = alto + (basso - alto - t.alto) / 2;
+    ctx.textAlign = 'left';
+    ctx.font = font(700, t.misura); ctx.fillStyle = INCHIOSTRO;
+    for(const r of t.righe){ ctx.fillText(r.t, MARGINE, y); y += altezzaRiga(t.misura); }
+    return c;
+  }
+
+  // d: titolo (dell'articolo), blocchi (quelli scelti, nell'ordine
+  // dell'articolo), libro (null o { titolo, autore, editore, anno, genere,
+  // esordio, copertina }), nomeBase.
+  // Le immagini sono l'apertura e una per slide di testo: il limite di 10
+  // lo fa rispettare il pannello, scegliendo i blocchi.
+  async function preparaArticolo(d){
+    const avvisi = [];
+    try{ await caricaCaratteri(); }
+    catch(e){ avvisi.push('Il carattere DejaVu Sans non si è caricato: le immagini usano un carattere di ripiego, controllale prima di pubblicarle.'); }
+    try{ await caricaCorsivi(); }
+    catch(e){ avvisi.push('Il corsivo di DejaVu Sans non si è caricato: il browser inclina il tondo da sé. Controlla le immagini prima di pubblicarle.'); }
+
+    const divise = dividiArticolo(d.blocchi || []);
+    avvisi.push(...divise.avvisi);
+    if(!divise.slide.length) avvisi.push('Non c\'è testo da mettere nelle slide: resta solo l\'apertura.');
+
+    let copertina = null;
+    if(d.libro && d.libro.copertina){
+      try{ copertina = await caricaImmagine(d.libro.copertina); }
+      catch(e){
+        avvisi.push('Copertina non utilizzabile (' + dominio(d.libro.copertina) + '): il dominio non concede il permesso CORS o l\'indirizzo non risponde. '
+          + 'Le slide hanno lo sfondo neutro e la card è senza copertina.');
+      }
+    } else if(d.libro){
+      avvisi.push('Il libro collegato non ha l\'indirizzo della copertina: le slide hanno lo sfondo neutro.');
+    }
+
+    // La misura comune: la piu' grande a cui stanno tutte le slide normali.
+    // Le slide con una frase troppo lunga non la abbassano per le altre.
+    const { ctx } = nuovaTela();
+    const spazio = TESTO_BASSO - TESTO_ALTO;
+    const sta = (s, m) => impagina(ctx, s, m).alto <= spazio;
+    const normali = divise.slide.filter(s => !s.troppoLunga);
+    let comune = ARTICOLO_MISURA_MIN;
+    for(let m = ARTICOLO_MISURA_MAX; m >= ARTICOLO_MISURA_MIN; m -= 2){
+      if(normali.every(s => sta(s, m))){ comune = m; break; }
+    }
+    const impaginate = divise.slide.map((s, i) => {
+      let m = comune;
+      while(m > ARTICOLO_MISURA_ULTIMA && !sta(s, m)) m -= 2;
+      if(!sta(s, m)) avvisi.push('Slide ' + (i + 1) + ': il testo non ci sta nemmeno a ' + m + ' px ed esce dallo spazio. Accorcialo nell\'articolo o togli quel blocco.');
+      else if(m < comune) avvisi.push('Slide ' + (i + 1) + ': il testo non ci sta a ' + comune + ' px come nelle altre, è a ' + m + ' px.');
+      return impagina(ctx, s, m);
+    });
+
+    const immagini = [['apertura', 'Apertura', slideAperturaArticolo(d.titolo, d.libro, copertina)]];
+    impaginate.forEach((imp, i) => {
+      const n = (i + 1) + '/' + impaginate.length;
+      immagini.push(['testo-' + (i + 1), 'Testo ' + n, slideTestoArticolo(copertina, d.titolo, imp, i + 1, impaginate.length)]);
+    });
+    return { immagini: await esporta(immagini, d.nomeBase), avvisi, misura: comune };
+  }
+
   /* ---------------- immagini di partenza ----------------
      Con fetch in modalita' CORS invece di <img crossOrigin>: il requisito e'
      lo stesso (senza il permesso del dominio il canvas resterebbe "sporco" e
@@ -800,6 +1420,21 @@
     return righe.join('\n');
   }
 
+  // La didascalia del carosello di un articolo: il titolo, il libro collegato
+  // con il profilo da taggare, l'indirizzo dell'articolo senza https:// e gli
+  // hashtag. d: { titolo, libro (null o { titolo, autore, instagram }), slug }.
+  // slug vuoto (una bozza): niente indirizzo, perche' la pagina non e' online.
+  function didascaliaArticolo(d){
+    const righe = [d.titolo || ''];
+    if(d.libro){
+      righe.push('', '«' + (d.libro.titolo || '') + '»' + (d.libro.autore ? ' di ' + d.libro.autore : ''));
+      if(d.libro.instagram) righe.push('@' + d.libro.instagram);
+    }
+    if(d.slug) righe.push('', 'L\'articolo completo è nel sito di Fantasy Italia — Nuove Proposte:', SITO + '/articoli/' + d.slug + '/');
+    righe.push('', IG_ETICHETTE);
+    return righe.join('\n');
+  }
+
   // Chrome rifiuta una condivisione con piu' di 10 file, con lo stesso errore
   // di un tocco non valido (NotAllowedError), e canShare non lo segnala:
   // il carosello di novembre 2026, 12 immagini, non apriva mai il pannello.
@@ -865,5 +1500,6 @@
     (immagini || []).forEach(i => URL.revokeObjectURL(i.url));
   }
 
-  window.CaroselloInstagram = { prepara, consegna, didascalia, puoCondividere, libera, preparaMese, didascaliaMese };
+  window.CaroselloInstagram = { prepara, consegna, didascalia, puoCondividere, libera, preparaMese, didascaliaMese,
+    blocchiArticolo, dividiArticolo, preparaArticolo, didascaliaArticolo };
 })();

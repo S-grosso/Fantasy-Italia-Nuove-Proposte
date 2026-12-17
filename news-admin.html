@@ -66,6 +66,33 @@
   .muted{color:var(--muted)}
   .small{font-size:13px}
   .hidden{display:none}
+
+  /* Carosello Instagram: gli stessi stili di catalogo-admin.html.
+     :not(.hidden) perche' .hidden, definita prima, deve comunque vincere. */
+  .btn.ok{outline:2px solid #2d6b45}
+  .riquadro-carosello:not(.hidden){display:block;margin-top:16px;padding-top:14px;
+        border-top:1px solid var(--border)}
+  .riquadro-carosello h2{font-size:15px;margin:0 0 10px}
+  .kit:not(.hidden){display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+  .avviso{font-size:12px;color:var(--warn);line-height:1.45;white-space:pre-line}
+  .carosello:not(.hidden){display:block;margin:12px 0 0;padding:12px;
+        border:1px solid var(--border);border-radius:12px;background:#12141c}
+  .carosello-immagini{display:flex;gap:8px;overflow-x:auto}
+  .carosello-immagini figure{margin:0;flex:0 0 31%;min-width:140px}
+  .carosello-immagini img{width:100%;height:auto;display:block;
+        border-radius:8px;border:1px solid var(--border)}
+  .carosello-immagini figcaption{font-size:12px;color:var(--muted);margin-top:4px}
+  .carosello .avviso{margin-top:8px}
+  /* Risultati della ricerca dei libri e scelta dei blocchi: righe intere,
+     comode da toccare sul telefono. */
+  .risultati:not(:empty){display:flex;flex-direction:column;gap:4px;margin-top:6px}
+  .risultati .btn{justify-content:flex-start;text-align:left;width:100%}
+  .blocchi:not(.hidden){display:block;margin-top:10px;padding:10px 12px;
+        border:1px solid var(--border);border-radius:12px;background:#12141c}
+  .blocchi label{display:flex;gap:8px;align-items:flex-start;padding:6px 0;
+        font-size:13px;color:var(--ink);line-height:1.4;cursor:pointer}
+  .blocchi input{width:auto;margin-top:2px;flex:none}
+  .blocchi .tipo{color:var(--accent)}
 </style>
 </head>
 <body>
@@ -145,10 +172,45 @@
       <button id="btnElimina" class="btn danger small hidden">Elimina</button>
     </div>
     <div id="statoArticolo" class="small muted" style="margin-top:10px"></div>
+
+    <!-- Carosello Instagram: solo per il moderatore. Nascosto di partenza:
+         compare solo con un articolo gia' salvato e dopo che il database ha
+         confermato, con e_admin(), che chi e' entrato e' l'amministratore.
+         Usa titolo e testo cosi' come sono nell'editor, anche non salvati,
+         e non salva niente. -->
+    <div id="caroselloRiquadro" class="riquadro-carosello hidden">
+      <h2>Carosello Instagram</h2>
+      <div class="field" style="margin-bottom:0">
+        <label for="caroselloLibro">Libro collegato</label>
+        <select id="caroselloLibro"></select>
+        <input id="caroselloCerca" type="search" autocomplete="off"
+               placeholder="Cerca fra tutte le schede approvate…">
+        <div id="caroselloRisultati" class="risultati"></div>
+        <div id="caroselloLibroAvviso" class="avviso"></div>
+      </div>
+      <div id="caroselloBlocchi" class="blocchi hidden"></div>
+      <div class="kit">
+        <button id="btnCarosello" class="btn small">Carosello Instagram</button>
+        <span id="caroselloConteggio" class="small muted"></span>
+      </div>
+      <div id="caroselloAnteprima" class="carosello hidden">
+        <div id="caroselloVecchie" class="avviso hidden" style="margin:0 0 8px">Hai cambiato testo, titolo, libro o blocchi dopo averle preparate: queste immagini non sono aggiornate. Premi di nuovo «Carosello Instagram».</div>
+        <div id="caroselloImmagini" class="carosello-immagini"></div>
+        <div id="caroselloAvvisi" class="avviso"></div>
+        <div class="actions" style="margin-top:10px">
+          <button id="btnCaroselloInvia" class="btn small ok">Scarica le immagini</button>
+          <button id="btnCaroselloChiudi" class="btn small">Chiudi l'anteprima</button>
+        </div>
+        <div id="caroselloEsito" class="small muted" style="margin-top:8px"></div>
+      </div>
+    </div>
   </section>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- Il disegno del carosello Instagram sta in un file a parte, incluso solo
+     dai due pannelli: nessuna pagina pubblica lo richiama. -->
+<script src="carosello-admin.js"></script>
 <script>
 (function(){
   'use strict';
@@ -201,6 +263,8 @@
     $('#vistaLogin').classList.toggle('hidden', quale !== 'login');
     $('#vistaElenco').classList.toggle('hidden', quale !== 'elenco');
     $('#vistaEditor').classList.toggle('hidden', quale !== 'editor');
+    // Fuori dall'editor il riquadro del carosello si chiude e le immagini si liberano.
+    aggiornaRiquadro();
   }
 
   /* ---------------- autenticazione ---------------- */
@@ -217,7 +281,8 @@
     $('#btnEsci').classList.toggle('hidden', !utente);
     if(utente) $('#chiSono').textContent = utente.email;
 
-    if(!utente){ mostra('login'); return; }
+    if(!utente){ esciDalCarosello(); mostra('login'); return; }
+    verificaAdmin(utente);
 
     // Supabase rinnova il token quando la scheda torna in primo piano.
     // Reagire a ogni rinnovo riportava all'elenco: se stavi scrivendo,
@@ -328,6 +393,9 @@
   }
 
   function apriEditor(articolo){
+    // Dopo un salvataggio l'editor si riapre sullo stesso articolo: il libro
+    // e i blocchi scelti per il carosello restano. Con un altro, si azzera.
+    if(!articolo || !articoloCorrente || articoloCorrente.id !== articolo.id) azzeraCarosello();
     articoloCorrente = articolo;
     $('#titolo').value = articolo ? (articolo.title || '') : '';
     $('#editor').innerHTML = articolo ? (articolo.body_html || '') : '';
@@ -550,7 +618,9 @@
     const bottoni = ['#btnSalvaBozza','#btnPubblica','#btnRitira'];
     bottoni.forEach(s => $(s).disabled = true);
 
-    const { error } = await supa.from('news').upsert(riga);
+    // Lo slug lo assegna il database alla pubblicazione: si rilegge, perche'
+    // l'editor riaperto lo mostri e la didascalia del carosello lo usi.
+    const { data: salvato, error } = await supa.from('news').upsert(riga).select('slug').single();
 
     bottoni.forEach(s => $(s).disabled = false);
 
@@ -560,8 +630,8 @@
       ? 'Articolo pubblicato. È già online.'
       : 'Bozza salvata. Non è visibile al pubblico.');
 
-    articoloCorrente = riga;
-    apriEditor(riga);
+    articoloCorrente = { ...riga, slug: salvato ? salvato.slug : null };
+    apriEditor(articoloCorrente);
   }
 
   $('#btnSalvaBozza').addEventListener('click', ()=>salva('draft'));
@@ -581,6 +651,401 @@
     articoloCorrente = null;
     mostra('elenco'); caricaElenco();
   });
+
+  /* ---------------- carosello Instagram ----------------
+     Solo per il moderatore. Il riquadro compare con un articolo gia'
+     salvato e dopo che il database ha confermato l'amministratore con
+     e_admin(), la stessa funzione delle policy RLS; all'uscita si chiude e
+     le immagini si liberano. Il disegno sta in carosello-admin.js; qui il
+     menu del libro, la scelta dei blocchi e l'anteprima. Preparare il
+     carosello legge l'editor e non salva ne' modifica l'articolo. */
+
+  // Oltre 10 file Chrome non apre il pannello di condivisione (vedi
+  // MAX_FILE_CONDIVISI in carosello-admin.js): il carosello di un articolo
+  // resta entro questo numero, apertura compresa.
+  const MAX_IMMAGINI = 10;
+
+  let adminConfermato = false;
+  let adminVerificatoPer = null;   // l'utente per cui e_admin() ha gia' risposto
+  let generazione = 0;             // cambia all'uscita: le risposte arrivate dopo si scartano
+  let libriTutti = null;           // le schede approvate, lette una volta per sessione
+  let libriInCarico = null;
+  let sceltoDaRicerca = null;      // lo slug del libro scelto con la ricerca
+  let sceltaBlocchi = null;        // chiave del blocco -> spuntato, solo oltre MAX_IMMAGINI
+  let firmaBlocchi = '';
+  let caroselloImmagini = [];
+  let caroselloDati = null;
+  let caroselloFirma = null;
+  let timerCarosello;
+
+  async function verificaAdmin(utente){
+    if(adminVerificatoPer === utente.id) return;
+    adminVerificatoPer = utente.id;
+    adminConfermato = false;
+    const gen = generazione;
+    const { data, error } = await supa.rpc('e_admin');
+    if(gen !== generazione) return;
+    adminConfermato = !error && data === true;
+    // Un errore di rete non e' un "no": si riprova al prossimo controllo della sessione.
+    if(error) adminVerificatoPer = null;
+    aggiornaRiquadro();
+  }
+
+  function esciDalCarosello(){
+    generazione++;
+    adminConfermato = false; adminVerificatoPer = null;
+    libriTutti = null; libriInCarico = null;
+    azzeraCarosello();
+    $('#caroselloRiquadro').classList.add('hidden');
+  }
+
+  function chiudiCarosello(){
+    if(window.CaroselloInstagram) CaroselloInstagram.libera(caroselloImmagini);
+    caroselloImmagini = []; caroselloDati = null; caroselloFirma = null;
+    $('#caroselloImmagini').innerHTML = '';
+    $('#caroselloAvvisi').textContent = '';
+    $('#caroselloEsito').textContent = '';
+    $('#caroselloVecchie').classList.add('hidden');
+    $('#caroselloAnteprima').classList.add('hidden');
+  }
+
+  // Un altro articolo: niente della scelta precedente resta.
+  function azzeraCarosello(){
+    chiudiCarosello();
+    sceltoDaRicerca = null; sceltaBlocchi = null; firmaBlocchi = '';
+    $('#caroselloLibro').innerHTML = '';
+    $('#caroselloCerca').value = '';
+    $('#caroselloRisultati').innerHTML = '';
+    $('#caroselloLibroAvviso').textContent = '';
+    $('#caroselloBlocchi').innerHTML = '';
+    $('#caroselloBlocchi').classList.add('hidden');
+  }
+
+  function aggiornaRiquadro(){
+    const visibile = !!(utenteCorrente && adminConfermato && articoloCorrente
+      && !$('#vistaEditor').classList.contains('hidden'));
+    $('#caroselloRiquadro').classList.toggle('hidden', !visibile);
+    if(!visibile){ chiudiCarosello(); return; }
+    aggiornaCarosello();
+    if(!libriTutti) caricaLibri().then(() => aggiornaCarosello());
+  }
+
+  // Le schede approvate, con i campi che servono alla card e alla
+  // didascalia. instagram e' leggibile solo da chi ha fatto l'accesso.
+  function caricaLibri(){
+    if(libriTutti) return Promise.resolve(libriTutti);
+    if(!libriInCarico){
+      const gen = generazione;
+      libriInCarico = leggiTutte(() => supa.from('books')
+        .select('id, title, author, publisher, year, genre, is_debut, cover_url, instagram, slug')
+        .eq('status', 'approved').order('title').order('id'))
+        .then(({ data, error }) => {
+          if(gen !== generazione) return null;
+          libriInCarico = null;
+          if(error){
+            $('#caroselloLibroAvviso').textContent = 'Non riesco a leggere le schede: ' + error.message;
+            return null;
+          }
+          libriTutti = data;
+          return data;
+        });
+    }
+    return libriInCarico;
+  }
+
+  function htmlEditor(){
+    return ripulisciHtml($('#editor').innerHTML || '');
+  }
+
+  // I libri citati nel testo: i link a /libri/<slug>/ del sito, scritti per
+  // intero (https://www.fantasyitalianuoveproposte.it/libri/...) o no.
+  function slugCitati(html){
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const citati = [];
+    doc.querySelectorAll('a[href]').forEach(a => {
+      let u;
+      try{ u = new URL(a.getAttribute('href'), location.origin); }catch(_){ return; }
+      const nostro = u.host === location.host || /(^|\.)fantasyitalianuoveproposte\.it$/i.test(u.hostname);
+      const m = /^\/libri\/([^/]+)\/?$/.exec(u.pathname);
+      if(!nostro || !m) return;
+      let slug;
+      try{ slug = decodeURIComponent(m[1]); }catch(_){ slug = m[1]; }
+      if(!citati.includes(slug)) citati.push(slug);
+    });
+    return citati;
+  }
+
+  const libroPerSlug = s => (libriTutti || []).find(b => b.slug === s) || null;
+  const etichettaLibro = b => (b.title || '') + (b.author ? ' — ' + b.author : '');
+
+  // Il menu "Libro collegato": prima i libri citati nel testo, poi quello
+  // scelto con la ricerca, infine "Nessun libro". Con un solo libro citato
+  // e' gia' scelto; con piu' d'uno non se ne sceglie nessuno, e il pannello
+  // chiede di farlo prima di preparare le immagini. La scelta fatta resta
+  // finche' e' ancora nel menu.
+  function costruisciMenu(citati){
+    const sel = $('#caroselloLibro');
+    const prima = sel.value;
+    sel.innerHTML = '';
+    const opzione = (valore, testo, dove, disattiva) => {
+      const o = document.createElement('option');
+      o.value = valore; o.textContent = testo; o.disabled = !!disattiva;
+      (dove || sel).appendChild(o);
+    };
+    const gruppo = etichetta => {
+      const g = document.createElement('optgroup');
+      g.label = etichetta; sel.appendChild(g);
+      return g;
+    };
+    if(citati.length > 1) opzione('', '— Scegli il libro collegato —');
+    if(citati.length){
+      const g = gruppo('Citati nell\'articolo');
+      citati.forEach(s => {
+        const b = libroPerSlug(s);
+        opzione(s, b ? etichettaLibro(b) : s + ' (scheda non trovata fra le approvate)', g, !b);
+      });
+    }
+    const daRicerca = sceltoDaRicerca && !citati.includes(sceltoDaRicerca) ? libroPerSlug(sceltoDaRicerca) : null;
+    if(daRicerca) opzione(daRicerca.slug, etichettaLibro(daRicerca), gruppo('Dalla ricerca'));
+    opzione('-', 'Nessun libro');
+
+    const valido = v => [...sel.options].some(o => o.value === v && !o.disabled);
+    const unico = citati.length === 1 && valido(citati[0]) ? citati[0] : null;
+    sel.value = prima && valido(prima) ? prima
+      : citati.length > 1 ? ''
+      : unico || '-';
+    const mancanti = citati.filter(s => !libroPerSlug(s));
+    $('#caroselloLibroAvviso').textContent = mancanti.length
+      ? 'Link a schede che non risultano approvate: ' + mancanti.join(', ') + '.' : '';
+  }
+
+  const normalizza = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+  $('#caroselloCerca').addEventListener('input', () => {
+    const box = $('#caroselloRisultati');
+    box.innerHTML = '';
+    const q = normalizza($('#caroselloCerca').value.trim());
+    if(q.length < 2 || !libriTutti) return;
+    const trovati = libriTutti.filter(b => normalizza(b.title + ' ' + b.author).includes(q)).slice(0, 8);
+    if(!trovati.length){ box.textContent = 'Nessuna scheda trovata.'; return; }
+    trovati.forEach(b => {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'btn small';
+      btn.textContent = etichettaLibro(b);
+      btn.addEventListener('click', () => {
+        sceltoDaRicerca = b.slug;
+        $('#caroselloCerca').value = '';
+        box.innerHTML = '';
+        costruisciMenu(slugCitati(htmlEditor()));
+        $('#caroselloLibro').value = b.slug;
+        aggiornaCarosello();
+      });
+      box.appendChild(btn);
+    });
+  });
+  $('#caroselloLibro').addEventListener('change', () => aggiornaCarosello());
+
+  // Ogni blocco e' riconosciuto dal suo testo, cosi' una correzione altrove
+  // non cambia la scelta dei blocchi rimasti uguali.
+  function chiaviBlocchi(blocchi){
+    const viste = {};
+    return blocchi.map(b => {
+      const k = b.tipo + '|' + b.tratti.map(r => r.t).join('');
+      viste[k] = (viste[k] || 0) + 1;
+      return k + '|' + viste[k];
+    });
+  }
+
+  // Di partenza i primi blocchi che ci stanno, nell'ordine dell'articolo,
+  // senza un titoletto in fondo che resterebbe senza il suo testo.
+  function sceltaIniziale(blocchi, chiavi){
+    const CI = window.CaroselloInstagram;
+    const scelta = new Map(chiavi.map(k => [k, false]));
+    let n = 0;
+    while(n < blocchi.length && CI.dividiArticolo(blocchi.slice(0, n + 1)).slide.length + 1 <= MAX_IMMAGINI) n++;
+    while(n > 0 && blocchi[n - 1].tipo === 'titoletto') n--;
+    for(let i = 0; i < n; i++) scelta.set(chiavi[i], true);
+    return scelta;
+  }
+
+  // L'elenco dei blocchi con le caselle, solo oltre MAX_IMMAGINI. Si rifa'
+  // solo se cambiano i blocchi o le spunte, per non perdere il punto in cui
+  // si sta scorrendo.
+  function mostraBlocchi(blocchi, chiavi, tutte, n){
+    const box = $('#caroselloBlocchi');
+    if(!sceltaBlocchi){ box.classList.add('hidden'); box.innerHTML = ''; firmaBlocchi = ''; return; }
+    box.classList.remove('hidden');
+    const firma = JSON.stringify(chiavi.map(k => [k, sceltaBlocchi.get(k)]));
+    if(firma !== firmaBlocchi){
+      firmaBlocchi = firma;
+      box.innerHTML = '';
+      const testa = document.createElement('div');
+      testa.className = 'small';
+      testa.textContent = 'Con tutto il testo le immagini sarebbero ' + tutte + ', apertura compresa: il massimo è '
+        + MAX_IMMAGINI + '. Scegli i blocchi da mettere nel carosello; l\'ordine resta quello dell\'articolo.';
+      box.appendChild(testa);
+      blocchi.forEach((b, i) => {
+        const riga = document.createElement('label');
+        const casella = document.createElement('input');
+        casella.type = 'checkbox';
+        casella.checked = !!sceltaBlocchi.get(chiavi[i]);
+        casella.addEventListener('change', () => { sceltaBlocchi.set(chiavi[i], casella.checked); aggiornaCarosello(); });
+        const testo = b.tratti.map(r => r.t).join('');
+        const tipo = document.createElement('span');
+        tipo.className = 'tipo';
+        tipo.textContent = b.tipo === 'titoletto' ? 'Titoletto · ' : b.tipo === 'voce' ? '• ' : '';
+        const corpo = document.createElement('span');
+        corpo.append(tipo, testo.length > 110 ? testo.slice(0, 110).trimEnd() + '…' : testo);
+        riga.append(casella, corpo);
+        box.appendChild(riga);
+      });
+      const conto = document.createElement('div');
+      conto.id = 'caroselloContoBlocchi';
+      conto.className = 'small';
+      conto.style.marginTop = '6px';
+      box.appendChild(conto);
+    }
+    const conto = $('#caroselloContoBlocchi');
+    conto.textContent = 'Con i blocchi scelti: ' + n + ' immagini su ' + MAX_IMMAGINI + ' al massimo.';
+    conto.style.color = n > MAX_IMMAGINI ? 'var(--warn)' : 'var(--muted)';
+  }
+
+  function firmaCarosello(){
+    return JSON.stringify([$('#titolo').value.trim(), htmlEditor(), $('#caroselloLibro').value,
+      sceltaBlocchi ? [...sceltaBlocchi] : null]);
+  }
+
+  // Rifa' i conti dopo ogni modifica: menu, blocchi, numero di immagini,
+  // pulsante, e l'avviso se l'anteprima non corrisponde piu' all'editor.
+  // Restituisce i blocchi da usare, o null se il carosello non si puo' fare.
+  let preparando = false;
+  function aggiornaCarosello(){
+    if($('#caroselloRiquadro').classList.contains('hidden')) return null;
+    const CI = window.CaroselloInstagram;
+    const btn = $('#btnCarosello'), conteggio = $('#caroselloConteggio');
+    const html = htmlEditor();
+    if(!libriTutti){
+      const sel = $('#caroselloLibro');
+      if(!sel.options.length){
+        const o = document.createElement('option');
+        o.value = ''; o.textContent = 'Caricamento delle schede…'; o.disabled = true;
+        sel.appendChild(o); sel.value = '';
+      }
+    } else {
+      costruisciMenu(slugCitati(html));
+    }
+    if(!CI){
+      conteggio.textContent = 'Il generatore del carosello non si è caricato: ricarica la pagina.';
+      btn.disabled = true;
+      return null;
+    }
+
+    const blocchi = CI.blocchiArticolo(html).blocchi;
+    const chiavi = chiaviBlocchi(blocchi);
+    const tutte = CI.dividiArticolo(blocchi).slide.length + 1;
+    if(tutte <= MAX_IMMAGINI) sceltaBlocchi = null;
+    else if(!sceltaBlocchi) sceltaBlocchi = sceltaIniziale(blocchi, chiavi);
+    else sceltaBlocchi = new Map(chiavi.map(k => [k, sceltaBlocchi.get(k) === true]));
+    const scelti = sceltaBlocchi ? blocchi.filter((b, i) => sceltaBlocchi.get(chiavi[i])) : blocchi;
+    const n = CI.dividiArticolo(scelti).slide.length + 1;
+    mostraBlocchi(blocchi, chiavi, tutte, n);
+
+    const libroDaScegliere = !libriTutti || $('#caroselloLibro').value === '';
+    conteggio.textContent = !libriTutti ? 'Carico le schede…'
+      : libroDaScegliere ? 'L\'articolo cita più libri: scegli quello collegato.'
+      : n > MAX_IMMAGINI ? n + ' immagini: togli qualche blocco, il massimo è ' + MAX_IMMAGINI + '.'
+      : n + (n === 1 ? ' immagine.' : ' immagini.');
+    btn.disabled = preparando || libroDaScegliere || n > MAX_IMMAGINI;
+
+    if(caroselloImmagini.length) $('#caroselloVecchie').classList.toggle('hidden', firmaCarosello() === caroselloFirma);
+    return btn.disabled ? null : { blocchi: scelti };
+  }
+
+  function aggiornaCaroselloPoi(){
+    clearTimeout(timerCarosello);
+    timerCarosello = setTimeout(aggiornaCarosello, 300);
+  }
+  $('#editor').addEventListener('input', aggiornaCaroselloPoi);
+  $('#titolo').addEventListener('input', aggiornaCaroselloPoi);
+
+  // Un articolo e' pubblico solo se pubblicato e con lo slug: altrimenti la
+  // didascalia non ha l'indirizzo.
+  function indirizzoPubblico(a){
+    return a && a.status === 'published' && a.slug ? a.slug : '';
+  }
+
+  $('#btnCarosello').addEventListener('click', async ()=>{
+    const stato = aggiornaCarosello();
+    if(!stato || !articoloCorrente) return;
+    const CI = window.CaroselloInstagram;
+    const scheda = libroPerSlug($('#caroselloLibro').value);
+    const libro = scheda && {
+      titolo: scheda.title || '', autore: scheda.author || '', editore: scheda.publisher || '',
+      anno: scheda.year ? String(scheda.year) : '', genere: scheda.genre || '', esordio: scheda.is_debut === true,
+      copertina: scheda.cover_url || '', instagram: String(scheda.instagram || '').trim().replace(/^@/, '')
+    };
+    const titolo = $('#titolo').value.trim();
+    const firma = firmaCarosello();
+    const articolo = articoloCorrente;
+    const gen = generazione;
+    const btn = $('#btnCarosello');
+    preparando = true; btn.disabled = true; btn.textContent = 'Preparo le immagini…';
+    try{
+      const { immagini, avvisi } = await CI.preparaArticolo({
+        titolo, blocchi: stato.blocchi, libro,
+        nomeBase: articolo.slug || ('articolo-' + articolo.id)
+      });
+      // Uscito o passato a un altro articolo nel frattempo: le immagini non servono piu'.
+      if(gen !== generazione || articoloCorrente !== articolo || $('#caroselloRiquadro').classList.contains('hidden')){
+        CI.libera(immagini);
+        return;
+      }
+      chiudiCarosello();
+      caroselloImmagini = immagini;
+      caroselloFirma = firma;
+      caroselloDati = { titolo, libro, slug: indirizzoPubblico(articolo) };
+      if(!caroselloDati.slug) avvisi.push(articolo.status === 'published'
+        ? 'L\'articolo non ha ancora l\'indirizzo pubblico: la didascalia è senza.'
+        : 'L\'articolo è una bozza: la didascalia è senza l\'indirizzo, che non è ancora online.');
+      if(libro && !libro.instagram) avvisi.push('La scheda del libro non ha un profilo Instagram da taggare.');
+
+      mostraMiniature($('#caroselloImmagini'), immagini);
+      $('#caroselloAvvisi').textContent = avvisi.join('\n');
+      const invia = $('#btnCaroselloInvia');
+      invia.disabled = !immagini.length;
+      invia.textContent = CI.puoCondividere(immagini) ? 'Condividi' : 'Scarica le immagini';
+      $('#caroselloAnteprima').classList.remove('hidden');
+      $('#caroselloAnteprima').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }catch(e){
+      console.error('Carosello:', e);
+      avvisa('Non sono riuscito a preparare il carosello: ' + e.message, 'err');
+    }finally{
+      preparando = false;
+      btn.textContent = 'Carosello Instagram';
+      aggiornaCarosello();
+    }
+  });
+
+  $('#btnCaroselloInvia').addEventListener('click', async ()=>{
+    if(!caroselloImmagini.length) return;
+    const esito = await CaroselloInstagram.consegna(caroselloImmagini, CaroselloInstagram.didascaliaArticolo(caroselloDati));
+    $('#caroselloEsito').textContent = esito.testo;
+  });
+  $('#btnCaroselloChiudi').addEventListener('click', chiudiCarosello);
+
+  // Le miniature dell'anteprima, numerate nell'ordine del carosello.
+  function mostraMiniature(box, immagini){
+    box.innerHTML = '';
+    immagini.forEach((im, i) => {
+      const fig = document.createElement('figure');
+      const img = document.createElement('img');
+      img.src = im.url; img.alt = im.etichetta;
+      const cap = document.createElement('figcaption');
+      cap.textContent = (i + 1) + '. ' + im.etichetta;
+      fig.append(img, cap);
+      box.appendChild(fig);
+    });
+  }
 
   /* ---------------- avvio ---------------- */
   if(SUPABASE_KEY.startsWith('INCOLLA')){
