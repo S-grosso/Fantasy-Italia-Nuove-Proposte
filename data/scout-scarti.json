@@ -834,5 +834,41 @@
     "url": "https://giunti.it/products/when-the-tides-held-the-moon-kelley-venessa-vida-9791223208069",
     "motivo": "Autore straniero (l'opera è una traduzione dall'inglese)",
     "data": "2026-12-17"
+  },
+  {
+    "chiave": "carmenchenonsapevacorrereluigigazzola",
+    "titolo": "Carmen che non sapeva correre Luigi Gazzola",
+    "autore": "",
+    "editore": "Parallelo45 Edizioni",
+    "url": "https://www.parallelo45edizioni.it/product/carmen-che-non-sapeva-correre/",
+    "motivo": "Non si tratta di un romanzo fantasy, ma di una biografia/storia reale di riscatto e sofferenza senza elementi fantastici.",
+    "data": "2026-12-24"
+  },
+  {
+    "chiave": "lalontra",
+    "titolo": "La lontra",
+    "autore": "Henry Williamson",
+    "editore": "Giunti",
+    "url": "https://giunti.it/products/la-lontra-9791256483525",
+    "motivo": "Non è un romanzo ma un libro da bagno per bebè e l'autore non è italiano",
+    "data": "2026-12-24"
+  },
+  {
+    "chiave": "latartaruga",
+    "titolo": "La tartaruga",
+    "autore": "Bruno Lauzi, Altan",
+    "editore": "Giunti",
+    "url": "https://giunti.it/products/la-tartaruga-9791256483518",
+    "motivo": "Si tratta di un libro per il bagnetto/prima infanzia, non di un romanzo.",
+    "data": "2026-12-24"
+  },
+  {
+    "chiave": "overlaythepoisondaughter",
+    "titolo": "Overlay - The poison daughter",
+    "autore": "",
+    "editore": "Giunti",
+    "url": "https://giunti.it/products/overlay-the-poison-daughter",
+    "motivo": "Non è un romanzo, ma un gadget promozionale (overlay illustrato) in omaggio.",
+    "data": "2026-12-24"
   }
 ]
