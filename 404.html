@@ -19,6 +19,10 @@
     // Il ref dice da dove comincia la visita: lo legge la home.
     var ref = new URLSearchParams(location.search).get('ref');
     ref = ref ? 'ref=' + encodeURIComponent(ref) : '';
+    // Anche il sito di provenienza, che nel passaggio alla home si perderebbe.
+    try{
+      if(sessionStorage.getItem('fi_fonte') === null) sessionStorage.setItem('fi_arrivo', document.referrer);
+    }catch(e){}
     var libro = /^\/libri\/([^\/]+)\/?$/.exec(percorso);
     if(libro){ location.replace('/?libro=' + libro[1] + (ref && '&' + ref)); return; }
     var articolo = /^\/articoli\/([^\/]+)\/?$/.exec(percorso);

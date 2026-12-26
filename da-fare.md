@@ -348,7 +348,7 @@ Esiste già: nel pannello di moderazione, sotto i filtri, **"Nuovo titolo"** apr
 - [x] **Pannello** (`a157b48`, migrazione `visite_per_fonte`). Riquadro "Provenienza" sotto quello dei clic: 7 giorni, 30 o tutto, con esportazione CSV.
 - [x] **Note legali** aggiornate: conteggi anonimi, fonte generica, memoria di sessione.
 - **I link da usare**: `https://www.fantasyitalianuoveproposte.it/?ref=ig-bio` nella bio, `?ref=ig-storia` nelle storie, `?ref=ig-dm` nei messaggi. Vale anche in coda all'indirizzo di una scheda o di un articolo. Il kit autore mette da sé `?ref=autore`, anche nel codice del badge.
-- **Limiti noti.** Una scheda aperta in un'altra finestra dalla home, e un link senza `ref` a una pagina non ancora generata (passa dal 404), restano "non misurata". Contatti e "Proponi un romanzo" contano come home. Le note legali e il pannello non si contano.
+- **Limiti noti.** Una scheda aperta in un'altra finestra dalla home resta "non misurata". Una pagina non ancora generata passa dal 404, che annota la provenienza in `sessionStorage` (`fi_arrivo`) prima di rimandare alla home: senza, i contenuti appena pubblicati perdevano la fonte. Contatti e "Proponi un romanzo" contano come home. Le note legali e il pannello non si contano.
 - **Provato** sul sito pubblicato: arrivo con `ig-bio`, scheda e clic su Amazon danno tre righe `ig-bio`; senza parametri `diretta`; un `ref` inventato non si salva; con la chiave pubblica `page_views` non si legge e non si scrive. Righe di prova cancellate.
 - [ ] **Da provare dal moderatore**: il riquadro con i dati veri, il link del kit autore e un arrivo dall'app di Instagram sul telefono.
 
