@@ -1483,7 +1483,8 @@
       // Solo i file: se insieme si passa del testo, alcune app prendono
       // quello e lasciano cadere le immagini.
       const [esito] = await Promise.allSettled([navigator.share({ files: file }), appunti]);
-      if(esito.status === 'fulfilled') return { testo: 'Nel pannello scegli Instagram' + (perStoria ? ', poi Storie' : '') + ': le immagini arrivano nell\'ordine dell\'anteprima.' + nota() };
+      if(esito.status === 'fulfilled') return { testo: 'Nel pannello scegli Instagram' + (perStoria ? ', poi Storie' : '')
+        + (immagini.length > 1 ? ': le immagini arrivano nell\'ordine dell\'anteprima.' : '.') + nota() };
       const nome = esito.reason && esito.reason.name;
       if(nome === 'AbortError') return { testo: '' };
       // Safari a volte rifiuta il primo tocco: le immagini sono pronte, il
@@ -1505,7 +1506,9 @@
       // troppo ravvicinati, tengono solo il primo.
       await new Promise(ok => setTimeout(ok, 400));
     }
-    return { testo: 'Immagini scaricate (' + immagini.length + '). Se il browser chiede il permesso per più file, concedilo.' + nota() };
+    return { testo: (immagini.length > 1
+      ? 'Immagini scaricate (' + immagini.length + '). Se il browser chiede il permesso per più file, concedilo.'
+      : 'Immagine scaricata.') + nota() };
   }
 
   function libera(immagini){

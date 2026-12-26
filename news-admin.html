@@ -675,6 +675,7 @@
   let sceltaBlocchi = null;        // chiave del blocco -> spuntato, solo oltre MAX_IMMAGINI
   let firmaBlocchi = '';
   let caroselloImmagini = [];
+  let caroselloStoria = [];        // per le storie: solo l'apertura
   let caroselloDati = null;
   let caroselloFirma = null;
   let timerCarosello;
@@ -702,7 +703,7 @@
 
   function chiudiCarosello(){
     if(window.CaroselloInstagram) CaroselloInstagram.libera(caroselloImmagini);
-    caroselloImmagini = []; caroselloDati = null; caroselloFirma = null;
+    caroselloImmagini = []; caroselloStoria = []; caroselloDati = null; caroselloFirma = null;
     $('#caroselloImmagini').innerHTML = '';
     $('#caroselloAvvisi').textContent = '';
     $('#caroselloEsito').textContent = '';
@@ -1003,6 +1004,10 @@
       }
       chiudiCarosello();
       caroselloImmagini = immagini;
+      // Nelle storie basta l'apertura: il resto si legge dal link, e nessuno
+      // sfoglia dieci schermate. Un elenco solo, fatto qui: consegna()
+      // riconosce da quello un secondo rifiuto del browser.
+      caroselloStoria = immagini.slice(0, 1);
       caroselloFirma = firma;
       caroselloDati = { titolo, libro, slug: indirizzoPubblico(articolo) };
       if(!caroselloDati.slug) avvisi.push(articolo.status === 'published'
@@ -1018,7 +1023,7 @@
       // Solo se la pagina e' pubblica: il link di una bozza non si apre.
       const storie = $('#btnCaroselloStorie');
       storie.classList.toggle('hidden', !immagini.length || !caroselloDati.slug);
-      storie.textContent = CI.puoCondividere(immagini) ? 'Condividi nelle storie' : 'Scarica per le storie';
+      storie.textContent = CI.puoCondividere(caroselloStoria) ? 'Condividi nelle storie' : 'Scarica per le storie';
       $('#caroselloAnteprima').classList.remove('hidden');
       $('#caroselloAnteprima').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }catch(e){
@@ -1037,10 +1042,10 @@
     $('#caroselloEsito').textContent = esito.testo;
   });
   $('#btnCaroselloStorie').addEventListener('click', async ()=>{
-    if(!caroselloImmagini.length) return;
+    if(!caroselloStoria.length) return;
     // Prima di aprire la condivisione: dopo si e' gia' dentro Instagram.
     $('#caroselloEsito').textContent = 'Scegli Instagram, poi Storie. Nella storia: adesivi, «Link», incolla.';
-    const esito = await CaroselloInstagram.consegna(caroselloImmagini, CaroselloInstagram.linkStoria('articoli', caroselloDati.slug), true);
+    const esito = await CaroselloInstagram.consegna(caroselloStoria, CaroselloInstagram.linkStoria('articoli', caroselloDati.slug), true);
     $('#caroselloEsito').textContent = esito.testo;
   });
   $('#btnCaroselloChiudi').addEventListener('click', chiudiCarosello);
