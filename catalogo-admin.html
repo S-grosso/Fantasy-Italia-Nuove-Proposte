@@ -569,7 +569,9 @@ Visto che è un esordio, se ti fa piacere possiamo organizzare un'intervista da 
 `;
 
   function messaggioKit(b){
-    const link = SITO + '/libri/' + encodeURIComponent(b.slug) + '/';
+    // ref=autore: nei conteggi le visite portate dagli autori si distinguono.
+    // Il sito lo toglie dall'indirizzo appena letto.
+    const link = SITO + '/libri/' + encodeURIComponent(b.slug) + '/?ref=autore';
     const codiceBadge = '<a href="' + link + '"><img src="' + SITO + '/badge/presente.svg"'
       + ' alt="Presente su Fantasy Italia — Nuove proposte" width="200" height="72"></a>';
     const valori = {

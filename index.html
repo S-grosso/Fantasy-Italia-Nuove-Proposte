@@ -15,7 +15,9 @@
      tratta come due pagine uguali e ne scarta una, segnalandola in Search
      Console come "duplicata senza URL canonico selezionato dall'utente". -->
 <link rel="canonical" href="https://www.fantasyitalianuoveproposte.it/">
-<meta name="referrer" content="no-referrer">
+<!-- Dentro il sito la provenienza si vede, e serve a contare bene le aperture;
+     verso gli altri siti non esce niente. -->
+<meta name="referrer" content="same-origin">
 <meta property="og:title" content="Fantasy Italia — Nuove proposte">
 <meta property="og:description" content="Catalogo gratuito della narrativa fantasy italiana: autori esordienti, collane, dati bibliografici e segnalazioni. Nessun cookie né affiliazioni.">
 
@@ -1028,6 +1030,50 @@
   }
   aggiornaContatori();
 
+  /* ==== Fonte della visita ==== */
+  // [fonte: inizio] Blocco identico in index.html e in SCRIPT_CONTEGGI di
+  // scripts/genera_pagine.py: se si cambia uno, si cambia anche l'altro.
+  // Da dove comincia la visita: il parametro ?ref= dei nostri link, se no il
+  // sito di provenienza, se no 'diretta'. Vale per tutta la visita, quindi si
+  // tiene nella memoria di sessione del browser. Il ref si toglie subito
+  // dall'indirizzo, cosi' chi copia il link non lo trascina con se'.
+  var refArrivo = (function(){
+    var parti = location.search.slice(1).split('&'), ref = '';
+    var resto = parti.filter(function(p){
+      if(!/^ref(=|$)/.test(p)) return true;
+      ref = ref || p.slice(4);
+      return false;
+    });
+    if(resto.length < parti.length){
+      try{ history.replaceState(history.state, '', location.pathname + (resto.length ? '?' + resto.join('&') : '') + location.hash); }catch(e){}
+    }
+    return /^(ig-bio|ig-storia|ig-dm|autore)$/.test(ref) ? ref : '';
+  })();
+  function fonteDaReferrer(){
+    if(!document.referrer) return 'diretta';
+    var host = '';
+    try{ host = new URL(document.referrer).hostname.toLowerCase(); }catch(e){}
+    // Dal sito stesso ma senza una fonte salvata, come in una scheda aperta
+    // a parte: non si sa da dove e' cominciata la visita, e non si inventa.
+    if(host === location.hostname || /(^|[.])fantasyitalianuoveproposte[.]it$/.test(host)) return null;
+    if(/(^|[.])instagram[.](com|android)$/.test(host)) return 'instagram';
+    if(/(^|[.])(facebook|fb)[.](com|me)$|^com[.]facebook[.]/.test(host)) return 'facebook';
+    // Solo il motore di ricerca: Gmail e Documenti sono altri siti.
+    if(/^(www[.])?google[.](com?[.])?[a-z]{2,3}$|^com[.]google[.]android[.]googlequicksearchbox$/.test(host)) return 'google';
+    if(/(^|[.])(bing|duckduckgo|ecosia|qwant|startpage|baidu)[.](com|org)$|(^|[.])(search[.]yahoo[.]com|search[.]brave[.]com|yandex[.][a-z]+)$/.test(host)) return 'altri-motori';
+    return 'altri-siti';
+  }
+  function fonteVisita(){
+    try{
+      var salvata = sessionStorage.getItem('fi_fonte');
+      if(salvata !== null) return salvata || null;
+    }catch(e){}
+    var fonte = refArrivo || fonteDaReferrer();
+    try{ sessionStorage.setItem('fi_fonte', fonte || ''); }catch(e){}
+    return fonte;
+  }
+  // [fonte: fine]
+
   /* ==== Clic verso gli store ==== */
   // Ogni clic su "Store editore" o su Amazon si conta, in forma anonima, con
   // la funzione log_store_click del database: il sito non può scrivere nella
@@ -1051,8 +1097,8 @@
     }catch(e){ return false; }
   }
 
-  // Una volta per sessione per chiave; la richiesta non si aspetta e un
-  // errore non disturba nessuno.
+  // Una volta per sessione per chiave, con la fonte della visita; la
+  // richiesta non si aspetta e un errore non disturba nessuno.
   function contaUnaVolta(chiave, url, corpo){
     try{ if(sessionStorage.getItem(chiave)) return; }catch(e){}
     try{ sessionStorage.setItem(chiave, '1'); }catch(e){}
@@ -1065,7 +1111,7 @@
           'Authorization': 'Bearer ' + SUPABASE_KEY,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify(corpo)
+        body: JSON.stringify({ ...corpo, p_fonte: fonteVisita() })
       }).catch(()=>{});
     }catch(e){}
   }
@@ -1090,15 +1136,37 @@
   // origine: 'catalogo', 'correlati' (da un'altra scheda) o 'esterno'.
   const RPC_APERTURA = SUPABASE_URL + '/rest/v1/rpc/log_book_view';
   const ROBOT = /bot|crawl|spider|slurp|google|bing|yandex|baidu|duckduck|preview|facebookexternalhit|embedly|lighthouse|headless/i;
-  function registraApertura(bookId, origine){
-    if(!bookId || browserDellAdmin()) return;
+  function seVisitaVera(conta){
+    if(browserDellAdmin()) return;
     if(navigator.webdriver || ROBOT.test(navigator.userAgent || '')) return;
     if(document.prerendering){
-      document.addEventListener('prerenderingchange', () => registraApertura(bookId, origine), { once: true });
+      document.addEventListener('prerenderingchange', () => seVisitaVera(conta), { once: true });
       return;
     }
-    contaUnaVolta('fi_vista_' + bookId, RPC_APERTURA,
-                  { p_book_id: String(bookId), p_origine: origine });
+    conta();
+  }
+  function registraApertura(bookId, origine){
+    if(!bookId) return;
+    seVisitaVera(() => contaUnaVolta('fi_vista_' + bookId, RPC_APERTURA,
+                                     { p_book_id: String(bookId), p_origine: origine }));
+  }
+
+  /* ==== Visite alle pagine ==== */
+  // Home, elenco degli articoli e articoli, con le stesse regole e le stesse
+  // chiavi delle pagine statiche. /libri/ esiste solo come pagina statica.
+  // Contatti e "Proponi un romanzo" sono sezioni della home e contano come
+  // home; la scheda di un libro si conta con registraApertura.
+  const RPC_PAGINA = SUPABASE_URL + '/rest/v1/rpc/log_page_view';
+  function contaPagina(pagina, newsId){
+    seVisitaVera(() => contaUnaVolta('fi_pagina_' + pagina + (newsId ? '_' + newsId : ''), RPC_PAGINA,
+                                     { p_pagina: pagina, p_news_id: newsId ? String(newsId) : null }));
+  }
+  function contaSezione(tab){
+    // L'articolo lo conta apriArticolo. Chi arriva dritto su un libro o su
+    // un articolo (404.html li apre qui) la home non l'ha ancora vista.
+    if(tab === 'newsview' || slugDaIndirizzo() || slugArticoloDaIndirizzo()
+       || /[?&](libro|articolo)=/.test(location.search)) return;
+    contaPagina(tab === 'notizie' ? 'articoli' : 'home');
   }
 
   /* ==== Catalogo ==== */
@@ -1243,6 +1311,7 @@
     condividi.innerHTML = '';
     if(n.slug) condividi.appendChild(rigaCondividi(location.origin + urlArticolo(n), n.title || ''));
     showTab('newsview');
+    if(n.slug) contaPagina('articolo', n.id);
     window.scrollTo({top:0});
     const dove = urlArticolo(n);
     if(dove && modo === 'push')         history.pushState({articolo:n.slug}, '', dove);
@@ -1277,7 +1346,7 @@
     if(!slug) return;
     const n = articoloDaSlug(slug);
     if(n) apriArticolo(n, 'replace');
-    else history.replaceState(null, '', '/');
+    else { history.replaceState(null, '', '/'); contaPagina('home'); }
   }
 
   function backToNews(e){ e?.preventDefault(); history.pushState(null,'','/#articoli'); showTab('notizie'); }
@@ -1646,7 +1715,7 @@
     document.title = titoloBase;
     if(chiusuraDaCronologia){ chiusuraDaCronologia = false; ritornoInCronologia = false; return; }
     if(ritornoInCronologia){ ritornoInCronologia = false; history.back(); return; }
-    if(slugDaIndirizzo()) history.replaceState(null, '', urlCatalogo());
+    if(slugDaIndirizzo()){ history.replaceState(null, '', urlCatalogo()); contaPagina('home'); }
   });
   $('#bookClose')?.addEventListener('click', () => dlgLibro.close());
   // Clic sullo sfondo scuro: il bersaglio è il dialogo stesso.
@@ -1665,7 +1734,7 @@
     if(!slug) return;
     const b = libroDaSlug(slug);
     if(b) apriScheda(b, 'replace');
-    else history.replaceState(null, '', '/');
+    else { history.replaceState(null, '', '/'); contaPagina('home'); }
   }
 
   /* ==== Contatti ==== */
@@ -1741,6 +1810,7 @@ ${testo}`;
     $('#'+tab).style.display='';
     $$('#navPublic button, #navAdmin button').forEach(b=>b.classList.toggle('active', b.getAttribute('data-tab')===tab));
     if(tab === 'nuovo') chiediRequisiti();
+    contaSezione(tab);
   }
 
   // La finestra dei requisiti di lunghezza, prima del modulo delle proposte.

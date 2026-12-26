@@ -82,7 +82,7 @@ CAMPI_HOME = (
     "is_debut", "genre", "labels", "featured",
 )
 
-CAMPI_NEWS = "slug,title,body_html,published_at,updated_at"
+CAMPI_NEWS = "id,slug,title,body_html,published_at,updated_at"
 
 TIMEOUT = 30
 
@@ -358,21 +358,63 @@ SCRIPT_CONDIVIDI = """
 
 
 # --------------------------------------------------------------------------
-# Conteggi: apertura della scheda e clic verso gli store
+# Conteggi: visite alle pagine, apertura della scheda e clic verso gli store
 # --------------------------------------------------------------------------
-# Come registraApertura() e registraClicStore() in index.html, con le stesse
-# chiavi di sessione: chi apre o clicca dalla home e poi da qui conta una
-# volta sola. Conteggi anonimi, attraverso le funzioni log_book_view e
-# log_store_click del database; le richieste non si aspettano e, se
-# falliscono, la pagina e i link funzionano lo stesso. Il browser dell'admin
+# Come contaPagina(), registraApertura() e registraClicStore() in index.html,
+# con le stesse chiavi di sessione: chi apre o clicca dalla home e poi da qui
+# conta una volta sola. Conteggi anonimi, attraverso le funzioni
+# log_page_view, log_book_view e log_store_click del database; le richieste
+# non si aspettano e, se falliscono, la pagina e i link funzionano lo stesso. Il browser dell'admin
 # non conta: lo riconosce dalla sessione di Supabase, che sta nel
 # localStorage dello stesso sito, e lo segna per sempre. Le aperture non
 # contano per i motori di ricerca e le anteprime dei link, e per una pagina
 # caricata in anticipo solo quando la si guarda davvero.
 SCRIPT_CONTEGGI = """
 (function(){
-  var id = __ID__;
-  if(!id) return;
+  // pagina: 'scheda' (di un libro), 'libri', 'articoli' o 'articolo'.
+  var pagina = '__PAGINA__', id = __ID__;
+  // [fonte: inizio] Blocco identico in index.html e in SCRIPT_CONTEGGI di
+  // scripts/genera_pagine.py: se si cambia uno, si cambia anche l'altro.
+  // Da dove comincia la visita: il parametro ?ref= dei nostri link, se no il
+  // sito di provenienza, se no 'diretta'. Vale per tutta la visita, quindi si
+  // tiene nella memoria di sessione del browser. Il ref si toglie subito
+  // dall'indirizzo, cosi' chi copia il link non lo trascina con se'.
+  var refArrivo = (function(){
+    var parti = location.search.slice(1).split('&'), ref = '';
+    var resto = parti.filter(function(p){
+      if(!/^ref(=|$)/.test(p)) return true;
+      ref = ref || p.slice(4);
+      return false;
+    });
+    if(resto.length < parti.length){
+      try{ history.replaceState(history.state, '', location.pathname + (resto.length ? '?' + resto.join('&') : '') + location.hash); }catch(e){}
+    }
+    return /^(ig-bio|ig-storia|ig-dm|autore)$/.test(ref) ? ref : '';
+  })();
+  function fonteDaReferrer(){
+    if(!document.referrer) return 'diretta';
+    var host = '';
+    try{ host = new URL(document.referrer).hostname.toLowerCase(); }catch(e){}
+    // Dal sito stesso ma senza una fonte salvata, come in una scheda aperta
+    // a parte: non si sa da dove e' cominciata la visita, e non si inventa.
+    if(host === location.hostname || /(^|[.])fantasyitalianuoveproposte[.]it$/.test(host)) return null;
+    if(/(^|[.])instagram[.](com|android)$/.test(host)) return 'instagram';
+    if(/(^|[.])(facebook|fb)[.](com|me)$|^com[.]facebook[.]/.test(host)) return 'facebook';
+    // Solo il motore di ricerca: Gmail e Documenti sono altri siti.
+    if(/^(www[.])?google[.](com?[.])?[a-z]{2,3}$|^com[.]google[.]android[.]googlequicksearchbox$/.test(host)) return 'google';
+    if(/(^|[.])(bing|duckduckgo|ecosia|qwant|startpage|baidu)[.](com|org)$|(^|[.])(search[.]yahoo[.]com|search[.]brave[.]com|yandex[.][a-z]+)$/.test(host)) return 'altri-motori';
+    return 'altri-siti';
+  }
+  function fonteVisita(){
+    try{
+      var salvata = sessionStorage.getItem('fi_fonte');
+      if(salvata !== null) return salvata || null;
+    }catch(e){}
+    var fonte = refArrivo || fonteDaReferrer();
+    try{ sessionStorage.setItem('fi_fonte', fonte || ''); }catch(e){}
+    return fonte;
+  }
+  // [fonte: fine]
   function browserDellAdmin(){
     try{
       if(localStorage.getItem('sb-nncnhlbaqnfqtjwembii-auth-token')) localStorage.setItem('fi_non_contare', '1');
@@ -388,7 +430,7 @@ SCRIPT_CONTEGGI = """
         method: 'POST',
         keepalive: true,
         headers: { 'apikey': '__CHIAVE__', 'Authorization': 'Bearer __CHIAVE__', 'Content-Type': 'application/json' },
-        body: JSON.stringify(corpo)
+        body: JSON.stringify(Object.assign({ p_fonte: fonteVisita() }, corpo))
       }).catch(function(){});
     }catch(e){}
   }
@@ -402,16 +444,17 @@ SCRIPT_CONTEGGI = """
       return /^\\/libri\\/[^\\/]+\\/?$/.test(r.pathname) ? 'correlati' : 'catalogo';
     }catch(e){ return 'esterno'; }
   }
-  function apertura(){
+  function visita(){
     if(navigator.webdriver || /bot|crawl|spider|slurp|google|bing|yandex|baidu|duckduck|preview|facebookexternalhit|embedly|lighthouse|headless/i.test(navigator.userAgent || '')) return;
-    contaUnaVolta('fi_vista_' + id, 'log_book_view', { p_book_id: id, p_origine: origine() });
+    if(pagina === 'scheda'){ if(id) contaUnaVolta('fi_vista_' + id, 'log_book_view', { p_book_id: id, p_origine: origine() }); }
+    else contaUnaVolta('fi_pagina_' + pagina + (id ? '_' + id : ''), 'log_page_view', { p_pagina: pagina, p_news_id: id || null });
   }
-  if(document.prerendering) document.addEventListener('prerenderingchange', apertura, { once: true });
-  else apertura();
+  if(document.prerendering) document.addEventListener('prerenderingchange', visita, { once: true });
+  else visita();
 
   [['storeEditore', 'editore'], ['storeAmazon', 'amazon']].forEach(function(p){
     var link = document.getElementById(p[0]);
-    if(!link) return;
+    if(!link || !id) return;
     function clic(){ contaUnaVolta('fi_clic_' + p[1] + '_' + id, 'log_store_click', { p_book_id: id, p_store: p[1] }); }
     link.addEventListener('click', clic);
     link.addEventListener('auxclick', function(e){ if(e.button === 1) clic(); });
@@ -420,11 +463,12 @@ SCRIPT_CONTEGGI = """
 """
 
 
-def script_conteggi(book_id):
+def script_conteggi(pagina, id_contenuto=""):
     # L'id arriva dal database: come per i dati di condivisione, i < diventano
     # escape perche' un </script> non chiuda il blocco.
-    id_js = json.dumps(str(book_id or ""), ensure_ascii=False).replace("<", chr(92) + "u003C")
+    id_js = json.dumps(str(id_contenuto or ""), ensure_ascii=False).replace("<", chr(92) + "u003C")
     codice = (SCRIPT_CONTEGGI
+              .replace("__PAGINA__", pagina)
               .replace("__ID__", id_js)
               .replace("__URL__", URL_PUBBLICO)
               .replace("__CHIAVE__", CHIAVE_PUBBLICA))
@@ -713,7 +757,7 @@ def pagina_libro(b, libri=None):
     if b.get("store_publisher_url"):
         azioni.append(f'<a class="btn" id="storeEditore" href="{e(b["store_publisher_url"])}" target="_blank" rel="noopener nofollow">Sito dell\'editore</a>')
     azioni.append('<a class="btn" href="/">Torna al catalogo</a>')
-    conteggi = script_conteggi(b.get("id"))
+    conteggi = script_conteggi("scheda", b.get("id"))
 
     condividi = riga_condividi(
         url_libro(slug),
@@ -824,6 +868,7 @@ def pagina_indice(libri):
 
 <footer><div><a href="/">Catalogo</a> · <a href="/legal.html">Note legali &amp; privacy</a></div></footer>
 
+{script_conteggi("libri")}
 </body>
 </html>
 """
@@ -908,6 +953,7 @@ def pagina_articolo(a):
   <div style="margin-top:6px"><a href="/">Catalogo</a> &middot; <a href="/articoli/">Articoli</a> &middot; <a href="/legal.html">Note legali &amp; privacy</a></div>
 </footer>
 
+{script_conteggi("articolo", a.get("id"))}
 </body>
 </html>
 """
@@ -957,6 +1003,7 @@ def pagina_indice_articoli(articoli):
 
 <footer><div><a href="/">Catalogo</a> &middot; <a href="/legal.html">Note legali &amp; privacy</a></div></footer>
 
+{script_conteggi("articoli")}
 </body>
 </html>
 """

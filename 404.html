@@ -16,10 +16,16 @@
   // sul sito, che i dati li legge da Supabase.
   (function(){
     var percorso = location.pathname || '';
+    // Il ref dice da dove comincia la visita: lo legge la home.
+    var ref = new URLSearchParams(location.search).get('ref');
+    ref = ref ? 'ref=' + encodeURIComponent(ref) : '';
     var libro = /^\/libri\/([^\/]+)\/?$/.exec(percorso);
-    if(libro){ location.replace('/?libro=' + libro[1]); return; }
+    if(libro){ location.replace('/?libro=' + libro[1] + (ref && '&' + ref)); return; }
     var articolo = /^\/articoli\/([^\/]+)\/?$/.exec(percorso);
-    if(articolo){ location.replace('/?articolo=' + articolo[1]); }
+    if(articolo){ location.replace('/?articolo=' + articolo[1] + (ref && '&' + ref)); return; }
+    if(ref) document.addEventListener('DOMContentLoaded', function(){
+      document.querySelector('main a').href = '/?' + ref;
+    });
   })();
 </script>
 <style>
