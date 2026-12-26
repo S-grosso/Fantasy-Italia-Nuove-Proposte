@@ -1435,6 +1435,13 @@
     return righe.join('\n');
   }
 
+  // Il link per l'adesivo «Link» delle storie, l'unico che li' si tocca. Con
+  // ref=ig-storia la visita si riconosce nel riquadro "Provenienza".
+  // sezione: 'libri' o 'articoli'.
+  function linkStoria(sezione, slug){
+    return 'https://' + SITO + '/' + sezione + '/' + slug + '/?ref=ig-storia';
+  }
+
   // Chrome rifiuta una condivisione con piu' di 10 file, con lo stesso errore
   // di un tocco non valido (NotAllowedError), e canShare non lo segnala:
   // il carosello di novembre 2026, 12 immagini, non apriva mai il pannello.
@@ -1459,19 +1466,24 @@
   // La stessa logica di pulsanteInstagram in index.html: la didascalia negli
   // appunti subito, finche' il tocco e' "fresco"; poi il pannello di
   // condivisione con i soli file; e lo scaricamento come ripiego.
-  async function consegna(immagini, testoDidascalia){
+  // Con perStoria il testo e' il link di linkStoria: Instagram non accetta
+  // l'adesivo da fuori, quindi si copia e si dice dove incollarlo.
+  async function consegna(immagini, testo, perStoria){
     let copiata = false;
-    const appunti = navigator.clipboard && testoDidascalia
-      ? navigator.clipboard.writeText(testoDidascalia).then(() => { copiata = true; }).catch(() => {})
+    const appunti = navigator.clipboard && testo
+      ? navigator.clipboard.writeText(testo).then(() => { copiata = true; }).catch(() => {})
       : Promise.resolve();
-    const nota = () => copiata ? ' La didascalia è negli appunti: incollala nel post.' : '';
+    const nota = () => perStoria
+      ? (copiata ? ' Il link è negli appunti: nella storia aggiungi l\'adesivo «Link» e incollalo.'
+                 : ' Il link non si è copiato, copialo da qui per l\'adesivo «Link»: ' + testo)
+      : (copiata ? ' La didascalia è negli appunti: incollala nel post.' : '');
 
     if(puoCondividere(immagini)){
       const file = fileDa(immagini);
       // Solo i file: se insieme si passa del testo, alcune app prendono
       // quello e lasciano cadere le immagini.
       const [esito] = await Promise.allSettled([navigator.share({ files: file }), appunti]);
-      if(esito.status === 'fulfilled') return { testo: 'Nel pannello scegli Instagram: le immagini arrivano nell\'ordine dell\'anteprima.' + nota() };
+      if(esito.status === 'fulfilled') return { testo: 'Nel pannello scegli Instagram' + (perStoria ? ', poi Storie' : '') + ': le immagini arrivano nell\'ordine dell\'anteprima.' + nota() };
       const nome = esito.reason && esito.reason.name;
       if(nome === 'AbortError') return { testo: '' };
       // Safari a volte rifiuta il primo tocco: le immagini sono pronte, il
@@ -1500,6 +1512,6 @@
     (immagini || []).forEach(i => URL.revokeObjectURL(i.url));
   }
 
-  window.CaroselloInstagram = { prepara, consegna, didascalia, puoCondividere, libera, preparaMese, didascaliaMese,
+  window.CaroselloInstagram = { prepara, consegna, didascalia, linkStoria, puoCondividere, libera, preparaMese, didascaliaMese,
     blocchiArticolo, dividiArticolo, preparaArticolo, didascaliaArticolo };
 })();

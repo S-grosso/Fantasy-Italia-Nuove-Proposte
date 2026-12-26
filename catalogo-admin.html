@@ -335,6 +335,7 @@
       <div id="caroselloAvvisi" class="avviso"></div>
       <div class="actions" style="margin-top:10px">
         <button id="btnCaroselloInvia" class="btn small ok">Scarica le immagini</button>
+        <button id="btnCaroselloStorie" class="btn small hidden">Scarica per le storie</button>
         <button id="btnCaroselloChiudi" class="btn small">Chiudi l'anteprima</button>
       </div>
       <div id="caroselloEsito" class="small muted" style="margin-top:8px"></div>
@@ -1100,6 +1101,7 @@ Visto che è un esordio, se ti fa piacere possiamo organizzare un'intervista da 
       esordio: $('#f_debut').value === 'si',
       instagram: $('#f_instagram').value.trim().replace(/^@/, ''),
       slug: b.slug || '',
+      pubblicata: b.status === 'approved' && !!b.slug,
       nomeBase: b.slug || ('scheda-' + b.id)
     };
   }
@@ -1123,6 +1125,10 @@ Visto che è un esordio, se ti fa piacere possiamo organizzare un'intervista da 
       const invia = $('#btnCaroselloInvia');
       invia.disabled = !immagini.length;
       invia.textContent = CaroselloInstagram.puoCondividere(immagini) ? 'Condividi' : 'Scarica le immagini';
+      // Solo se la pagina e' pubblica: il link di una bozza non si apre.
+      const storie = $('#btnCaroselloStorie');
+      storie.classList.toggle('hidden', !immagini.length || !dati.pubblicata);
+      storie.textContent = CaroselloInstagram.puoCondividere(immagini) ? 'Condividi nelle storie' : 'Scarica per le storie';
       $('#caroselloAnteprima').classList.remove('hidden');
       $('#caroselloAnteprima').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }catch(e){
@@ -1136,6 +1142,13 @@ Visto che è un esordio, se ti fa piacere possiamo organizzare un'intervista da 
   $('#btnCaroselloInvia').addEventListener('click', async ()=>{
     if(!caroselloImmagini.length) return;
     const esito = await CaroselloInstagram.consegna(caroselloImmagini, CaroselloInstagram.didascalia(caroselloDati));
+    $('#caroselloEsito').textContent = esito.testo;
+  });
+  $('#btnCaroselloStorie').addEventListener('click', async ()=>{
+    if(!caroselloImmagini.length) return;
+    // Prima di aprire la condivisione: dopo si e' gia' dentro Instagram.
+    $('#caroselloEsito').textContent = 'Scegli Instagram, poi Storie. Nella storia: adesivi, «Link», incolla.';
+    const esito = await CaroselloInstagram.consegna(caroselloImmagini, CaroselloInstagram.linkStoria('libri', caroselloDati.slug), true);
     $('#caroselloEsito').textContent = esito.testo;
   });
   $('#btnCaroselloChiudi').addEventListener('click', chiudiCarosello);
