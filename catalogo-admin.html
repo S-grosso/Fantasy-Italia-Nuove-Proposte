@@ -1068,11 +1068,12 @@ Visto che è un esordio, se ti fa piacere possiamo organizzare un'intervista da 
      Il disegno sta in carosello-admin.js; qui solo il pulsante, l'anteprima
      e i dati presi dall'editor. */
   let caroselloImmagini = [];
+  let caroselloStoria = [];     // per le storie: una sola, con la copertina
   let caroselloDati = null;
 
   function chiudiCarosello(){
     if(window.CaroselloInstagram) CaroselloInstagram.libera(caroselloImmagini);
-    caroselloImmagini = []; caroselloDati = null;
+    caroselloImmagini = []; caroselloStoria = []; caroselloDati = null;
     $('#caroselloImmagini').innerHTML = '';
     $('#caroselloEsito').textContent = '';
     $('#caroselloAnteprima').classList.add('hidden');
@@ -1119,6 +1120,12 @@ Visto che è un esordio, se ti fa piacere possiamo organizzare un'intervista da 
       const { immagini, avvisi } = await CaroselloInstagram.prepara(dati, formato);
       chiudiCarosello();
       caroselloImmagini = immagini; caroselloDati = dati;
+      // Nelle storie basta un'immagine: la copertina a schermo intero (solo
+      // nel formato storia/Reel) o la card della scheda, che la contiene. Se
+      // mancano, la prima. Un elenco solo, fatto qui: consegna() riconosce
+      // da quello un secondo rifiuto del browser.
+      const conNome = nome => immagini.find(i => i.etichetta === nome);
+      caroselloStoria = [conNome('Copertina') || conNome('Scheda') || immagini[0]].filter(Boolean);
 
       mostraMiniature($('#caroselloImmagini'), immagini);
       $('#caroselloAvvisi').textContent = avvisi.join('\n');
@@ -1128,7 +1135,7 @@ Visto che è un esordio, se ti fa piacere possiamo organizzare un'intervista da 
       // Solo se la pagina e' pubblica: il link di una bozza non si apre.
       const storie = $('#btnCaroselloStorie');
       storie.classList.toggle('hidden', !immagini.length || !dati.pubblicata);
-      storie.textContent = CaroselloInstagram.puoCondividere(immagini) ? 'Condividi nelle storie' : 'Scarica per le storie';
+      storie.textContent = CaroselloInstagram.puoCondividere(caroselloStoria) ? 'Condividi nelle storie' : 'Scarica per le storie';
       $('#caroselloAnteprima').classList.remove('hidden');
       $('#caroselloAnteprima').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }catch(e){
@@ -1145,10 +1152,10 @@ Visto che è un esordio, se ti fa piacere possiamo organizzare un'intervista da 
     $('#caroselloEsito').textContent = esito.testo;
   });
   $('#btnCaroselloStorie').addEventListener('click', async ()=>{
-    if(!caroselloImmagini.length) return;
+    if(!caroselloStoria.length) return;
     // Prima di aprire la condivisione: dopo si e' gia' dentro Instagram.
     $('#caroselloEsito').textContent = 'Scegli Instagram, poi Storie. Nella storia: adesivi, «Link», incolla.';
-    const esito = await CaroselloInstagram.consegna(caroselloImmagini, CaroselloInstagram.linkStoria('libri', caroselloDati.slug), true);
+    const esito = await CaroselloInstagram.consegna(caroselloStoria, CaroselloInstagram.linkStoria('libri', caroselloDati.slug), true);
     $('#caroselloEsito').textContent = esito.testo;
   });
   $('#btnCaroselloChiudi').addEventListener('click', chiudiCarosello);
