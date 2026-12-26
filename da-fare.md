@@ -1,6 +1,6 @@
 # Fantasy Italia — Nuove Proposte · Stato e da fare
 
-Documento di lavoro. Aggiornato: 17 ottobre 2026, a chiusura della sessione su condivisione, Scout e modulo delle proposte (7–17 ottobre).
+Documento di lavoro. Aggiornato: 26 dicembre 2026, a chiusura della sessione sulla provenienza delle visite (4.25). Le priorità qui sotto sono ancora quelle del 17 ottobre.
 Repository: `S-grosso/Fantasy-Italia-Nuove-Proposte` — ramo `main` — sito pubblicato su GitHub Pages al dominio `www.fantasyitalianuoveproposte.it`.
 
 ---
@@ -34,7 +34,7 @@ In ordine. Ogni voce rimanda al suo paragrafo nella sezione 4.
 - **Dati**: Supabase (`https://nncnhlbaqnfqtjwembii.supabase.co`), tabelle `books` (`candidate`/`draft`/`approved`/`rejected`) e `news` (`draft`/`published`), più `scout_runs`. RLS con funzione `e_admin()` su allowlist di email; autenticazione Supabase Auth.
 - **Sito**: HTML/CSS/JS statico, nessun framework, nessun passaggio di build. `index.html` contiene catalogo, notizie e scheda libro; `catalogo-admin.html` e `news-admin.html` sono i pannelli di moderazione, ottimizzati per telefono.
 - **Automazione**: GitHub Actions. `scout.yml` (lunedì e giovedì) esegue `scripts/scout.py`, che scopre le uscite da 18 editori monitorati e le classifica con Google Gemini (piano gratuito; fino a luglio 2026 con GitHub Models, poi chiuso). `pagine.yml` (ogni 4 ore al minuto 17, e dal pulsante "Pubblica le pagine" del pannello, vedi 4.23) esegue `scripts/copertine.py` e `scripts/genera_pagine.py`.
-- **Niente cookie, niente analytics, nessun dato raccolto dai visitatori.** Il controllo del traffico passa da Google Search Console.
+- **Niente cookie, niente analytics di terzi, nessun dato che identifichi i visitatori.** Dal 5 dicembre 2026 il sito conta da sé, in forma anonima, aperture delle schede (`book_views`) e clic verso gli store (`store_clicks`); dal 26 dicembre anche le visite alle pagine (`page_views`) e la fonte generica della visita (4.25). Mai IP, user agent o identificativi. Si legge nel pannello; per le ricerche su Google resta Search Console.
 
 ---
 
@@ -340,6 +340,18 @@ Esiste già: nel pannello di moderazione, sotto i filtri, **"Nuovo titolo"** apr
 - [x] **Quarte corte: entrate così, nessun taglio.** Le schede sotto le 100 parole vengono quasi tutte dal modulo "Proponi un romanzo" (limite 4.000 caratteri, nel modulo e in `proponi`); il pannello salva il testo intero. Confrontate con i siti degli editori (PAV, Bookabook, I.D.E.A.), le nostre quarte coincidono con le loro per intero. Su Amazon però alcune descrizioni sono molto più lunghe di quella inviata: *La Sovrana di Morte* 272 parole contro 15, *Marcus Sepilio* 271 contro 56, *Cronache oniriche* 211 contro 36 (testo diverso). Chi propone ha incollato la quarta stampata, che può essere un semplice richiamo.
 - [ ] **Da fare**: decidere se e come allungare le quarte corte (descrizione dell'editore o di Amazon, oppure righe della redazione); riguardare il rapporto Copertura dopo due o tre settimane.
 
+### 4.25 Da dove arrivano le visite — fatto
+**Perché.** Sapere quali canali (Instagram, Google, link degli autori) portano visite e quali portano clic verso gli store. Fino al 26 dicembre 2026 si contavano solo aperture e clic, senza la fonte.
+
+- [x] **Database** (26 dicembre 2026, migrazione `fonte_delle_visite`). Colonna `fonte` su `book_views` e `store_clicks`; tabella nuova `page_views` (home, libri, articoli, articolo), che si scrive solo con `log_page_view`. Le righe precedenti restano NULL, "non misurata". L'elenco delle fonti ammesse sta solo nella funzione `fonte_valida`: **una fonte nuova si aggiunge lì**, e un nuovo `ref` anche nel blocco `[fonte]` del sito; un valore sconosciuto si salva NULL senza errore. Le chiamate senza `p_fonte` continuano a funzionare.
+- [x] **Sito** (`33d9a7f`). La fonte si decide all'arrivo: `?ref=` (`ig-bio`, `ig-storia`, `ig-dm`, `autore`), se no il dominio di provenienza, se no `diretta`. Vale la prima della visita e resta in `sessionStorage`; il `ref` sparisce dall'indirizzo. **Il blocco fra `[fonte: inizio]` e `[fonte: fine]` è identico in `index.html` e in `SCRIPT_CONTEGGI` di `genera_pagine.py`: se si cambia uno, si cambia anche l'altro.** Il referrer della home passa da `no-referrer` a `same-origin`: prima una scheda aperta dalla home in un'altra finestra risultava `esterno`, quindi le aperture `esterno` precedenti sono sovrastimate.
+- [x] **Pannello** (`a157b48`, migrazione `visite_per_fonte`). Riquadro "Provenienza" sotto quello dei clic: 7 giorni, 30 o tutto, con esportazione CSV.
+- [x] **Note legali** aggiornate: conteggi anonimi, fonte generica, memoria di sessione.
+- **I link da usare**: `https://www.fantasyitalianuoveproposte.it/?ref=ig-bio` nella bio, `?ref=ig-storia` nelle storie, `?ref=ig-dm` nei messaggi. Vale anche in coda all'indirizzo di una scheda o di un articolo. Il kit autore mette da sé `?ref=autore`, anche nel codice del badge.
+- **Limiti noti.** Una scheda aperta in un'altra finestra dalla home, e un link senza `ref` a una pagina non ancora generata (passa dal 404), restano "non misurata". Contatti e "Proponi un romanzo" contano come home. Le note legali e il pannello non si contano.
+- **Provato** sul sito pubblicato: arrivo con `ig-bio`, scheda e clic su Amazon danno tre righe `ig-bio`; senza parametri `diretta`; un `ref` inventato non si salva; con la chiave pubblica `page_views` non si legge e non si scrive. Righe di prova cancellate.
+- [ ] **Da provare dal moderatore**: il riquadro con i dati veri, il link del kit autore e un arrivo dall'app di Instagram sul telefono.
+
 ---
 
 ## 5. Da fare — editoriale e strategico
@@ -380,7 +392,8 @@ Da verificare prima di incassare: regolamento aziendale sugli incarichi extraist
 
 - Clic e impressioni organiche in Search Console, e numero di pagine indicizzate.
 - Iscritti alla newsletter e tasso di apertura.
-- Quota di autori che condividono la propria scheda, misurabile con parametri UTM sui link del kit.
+- Provenienza delle visite e clic verso gli store ogni 100 aperture, per fonte: riquadro "Provenienza" del pannello (4.25). Da confrontare solo fra fonti con almeno un centinaio di aperture.
+- Visite portate dagli autori: fonte `autore`, dal `?ref=autore` nei link del kit. Dice quante visite arrivano, non quanti autori condividono.
 - Collegamenti in entrata, soprattutto da stampa di settore.
 
 Regola: non vendere spazi prima di avere numeri misurabili da mostrare.
