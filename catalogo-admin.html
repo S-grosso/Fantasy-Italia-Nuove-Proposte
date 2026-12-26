@@ -266,6 +266,36 @@
         Gli editori sono raggruppati con il nome attuale della scheda.</p>
     </details>
 
+    <!-- Provenienza: da dove arrivano le visite e quali portano clic verso
+         gli store. Come i clic, si legge alla prima apertura. -->
+    <details class="card clic" id="boxFonti">
+      <summary>Provenienza</summary>
+      <div class="filtri" id="fontiPeriodo" style="margin-top:14px">
+        <button type="button" data-p="7" aria-pressed="false">Ultimi 7 giorni</button>
+        <button type="button" data-p="30" class="on" aria-pressed="true">Ultimi 30</button>
+        <button type="button" data-p="tutto" aria-pressed="false">Tutto</button>
+      </div>
+      <div class="actions">
+        <button id="btnFontiAggiorna" class="btn small">Aggiorna</button>
+        <button id="btnFontiCsv" class="btn small">Esporta CSV</button>
+      </div>
+      <div id="fontiStato" class="small muted" style="margin-top:12px"></div>
+      <table id="fontiTabella" class="tabclic hidden">
+        <thead><tr class="small muted">
+          <th scope="col">Fonte</th>
+          <th scope="col">Visite</th>
+          <th scope="col">Schede</th>
+          <th scope="col">Clic</th>
+          <th scope="col">Clic/100</th>
+        </tr></thead>
+        <tbody id="fontiCorpo"></tbody>
+      </table>
+      <p class="nota">Visite: home, elenchi e articoli. Schede: aperture delle schede dei libri.
+        Clic/100: clic verso gli store ogni 100 aperture. «Non misurata» comprende tutto
+        quello che precede il 26 dicembre 2026, quando le visite alle pagine non si contavano.
+        Conteggio anonimo; i browser in cui hai fatto l'accesso non contano.</p>
+    </details>
+
     <div class="card">
       <div id="elenco"><div class="muted">Caricamento…</div></div>
     </div>
@@ -499,6 +529,7 @@
       // I clic letti restano dell'admin: all'uscita si dimenticano.
       clicCaricati = false; clicEditori = []; clicTitoli = [];
       $('#boxClic').open = false; $('#clicTotale').textContent = '';
+      fonti = null; $('#boxFonti').open = false; $('#fontiCorpo').innerHTML = '';
       mostra('login'); return;
     }
 
@@ -1381,6 +1412,80 @@ Visto che è un esordio, se ti fa piacere possiamo organizzare un'intervista da 
       ['Editore', 'Titolo', 'Autore', 'Clic totali', 'Clic ultimi 30 giorni', 'Clic store editore', 'Clic Amazon', 'Ultimo clic'],
       righe.map(t => [t.publisher, t.title, t.author, t.clic_totali, t.clic_ultimi_30_giorni,
         t.clic_store_editore, t.clic_amazon, t.ultimo_clic ? dataLocale(new Date(t.ultimo_clic), true) : '']));
+  });
+
+  /* ---------------- provenienza ----------------
+     Legge la vista visite_per_fonte, che ha gia' i tre periodi: cambiare
+     periodo non richiede un'altra lettura. */
+  const NOMI_FONTI = {
+    'ig-bio': 'Instagram, bio', 'ig-storia': 'Instagram, storie', 'ig-dm': 'Instagram, messaggi',
+    'instagram': 'Instagram, altro', 'autore': 'Link degli autori', 'facebook': 'Facebook',
+    'google': 'Google', 'altri-motori': 'Altri motori', 'altri-siti': 'Altri siti', 'diretta': 'Diretta'
+  };
+  let fonti = null;             // null = non ancora lette
+  let fontiPeriodo = '30';
+
+  function nomeFonte(r){ return r.fonte ? (NOMI_FONTI[r.fonte] || r.fonte) : 'Non misurata'; }
+  // Dalla fonte che porta piu' visite e aperture; "Non misurata" in fondo.
+  function fontiDelPeriodo(){
+    const peso = r => Number(r.visite_pagine) + Number(r.aperture_schede);
+    return (fonti || []).filter(r => r.periodo === fontiPeriodo)
+      .sort((a, b) => (!a.fonte - !b.fonte) || peso(b) - peso(a) || nomeFonte(a).localeCompare(nomeFonte(b), 'it'));
+  }
+  // Senza aperture il rapporto non esiste: un trattino, non uno zero.
+  function rapporto(r){
+    return r.clic_ogni_100_aperture == null ? '–'
+      : Number(r.clic_ogni_100_aperture).toLocaleString('it-IT', { maximumFractionDigits: 1 });
+  }
+
+  async function caricaFonti(){
+    $('#fontiStato').textContent = 'Caricamento…';
+    const { data, error } = await supa.from('visite_per_fonte').select('*');
+    if(error){ $('#fontiStato').textContent = 'Non riesco a leggere la provenienza: ' + error.message; return; }
+    fonti = data || [];
+    disegnaFonti();
+  }
+
+  function disegnaFonti(){
+    const righe = fontiDelPeriodo();
+    const somma = campo => numero(righe.reduce((s, r) => s + Number(r[campo] || 0), 0));
+    $('#fontiStato').textContent = righe.length
+      ? somma('visite_pagine') + ' visite, ' + somma('aperture_schede') + ' schede aperte, ' + somma('clic_store') + ' clic.'
+      : 'Niente di registrato in questo periodo.';
+    const corpo = $('#fontiCorpo');
+    corpo.innerHTML = '';
+    righe.forEach(r => {
+      const tr = document.createElement('tr');
+      [nomeFonte(r), numero(r.visite_pagine), numero(r.aperture_schede), numero(r.clic_store), rapporto(r)].forEach((v, i) => {
+        const td = document.createElement('td');
+        if(i) td.className = 'num';
+        td.textContent = v;
+        tr.appendChild(td);
+      });
+      corpo.appendChild(tr);
+    });
+    $('#fontiTabella').classList.toggle('hidden', !righe.length);
+  }
+
+  $$('#fontiPeriodo button').forEach(b => b.addEventListener('click', () => {
+    fontiPeriodo = b.dataset.p;
+    $$('#fontiPeriodo button').forEach(x => {
+      x.classList.toggle('on', x === b);
+      x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
+    });
+    if(fonti) disegnaFonti();
+  }));
+  $('#boxFonti').addEventListener('toggle', () => {
+    if($('#boxFonti').open && !fonti) caricaFonti();
+  });
+  $('#btnFontiAggiorna').addEventListener('click', caricaFonti);
+  $('#btnFontiCsv').addEventListener('click', () => {
+    if(!fonti){ avvisa('La provenienza non è ancora stata letta.', 'err'); return; }
+    const periodo = fontiPeriodo === 'tutto' ? 'tutto' : fontiPeriodo + '-giorni';
+    scaricaCsv('provenienza-' + periodo + '-' + dataLocale(new Date()) + '.csv',
+      ['Fonte', 'Visite alle pagine', 'Aperture delle schede', 'Clic verso gli store', 'Clic ogni 100 aperture'],
+      fontiDelPeriodo().map(r => [nomeFonte(r), r.visite_pagine, r.aperture_schede, r.clic_store,
+        r.clic_ogni_100_aperture == null ? '' : String(r.clic_ogni_100_aperture).replace('.', ',')]));
   });
 
   /* ---------------- editor ---------------- */
