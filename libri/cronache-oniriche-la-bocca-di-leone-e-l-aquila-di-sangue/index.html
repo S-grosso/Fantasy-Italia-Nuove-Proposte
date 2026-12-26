@@ -148,9 +148,13 @@ Un fantasy epico e visionario che parla di amore e destino, di fedeltà e memori
     return /^(ig-bio|ig-storia|ig-dm|autore)$/.test(ref) ? ref : '';
   })();
   function fonteDaReferrer(){
-    if(!document.referrer) return 'diretta';
-    var host = '';
-    try{ host = new URL(document.referrer).hostname.toLowerCase(); }catch(e){}
+    // Chi passa da 404.html arriva qui con il sito stesso come provenienza:
+    // quella vera l'ha annotata 404.html prima di rimandare alla home.
+    var da = null, host = '';
+    try{ da = sessionStorage.getItem('fi_arrivo'); }catch(e){}
+    if(da === null) da = document.referrer;
+    if(!da) return 'diretta';
+    try{ host = new URL(da).hostname.toLowerCase(); }catch(e){}
     // Dal sito stesso ma senza una fonte salvata, come in una scheda aperta
     // a parte: non si sa da dove e' cominciata la visita, e non si inventa.
     if(host === location.hostname || /(^|[.])fantasyitalianuoveproposte[.]it$/.test(host)) return null;
