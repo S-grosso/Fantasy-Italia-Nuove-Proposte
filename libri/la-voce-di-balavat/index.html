@@ -124,8 +124,50 @@
     <div class="azioni"><a class="btn" id="storeAmazon" href="https://www.amazon.it/voce-Balavat-Awakened-Trilogy-Vol/dp/B0DJB6CVQ3" target="_blank" rel="noopener nofollow">Vedi su Amazon</a><a class="btn" id="storeEditore" href="https://triskelledizioni.it/products/la-voce-di-balavat-francesca-zuccato-1.it/products/la-voce-di-balavat-francesca-zuccato-1?srsltid=AU7gw4UzaPHpDGrVUb3YnA1Eu6xD0xosUEs-0wyx4q8aaYfxRQcq7-zW" target="_blank" rel="noopener nofollow">Sito dell'editore</a><a class="btn" href="/">Torna al catalogo</a></div>
     <script>
 (function(){
-  var id = "pmvdkw322n05t";
-  if(!id) return;
+  // pagina: 'scheda' (di un libro), 'libri', 'articoli' o 'articolo'.
+  var pagina = 'scheda', id = "pmvdkw322n05t";
+  // [fonte: inizio] Blocco identico in index.html e in SCRIPT_CONTEGGI di
+  // scripts/genera_pagine.py: se si cambia uno, si cambia anche l'altro.
+  // Da dove comincia la visita: il parametro ?ref= dei nostri link, se no il
+  // sito di provenienza, se no 'diretta'. Vale per tutta la visita, quindi si
+  // tiene nella memoria di sessione del browser. Il ref si toglie subito
+  // dall'indirizzo, cosi' chi copia il link non lo trascina con se'.
+  var refArrivo = (function(){
+    var parti = location.search.slice(1).split('&'), ref = '';
+    var resto = parti.filter(function(p){
+      if(!/^ref(=|$)/.test(p)) return true;
+      ref = ref || p.slice(4);
+      return false;
+    });
+    if(resto.length < parti.length){
+      try{ history.replaceState(history.state, '', location.pathname + (resto.length ? '?' + resto.join('&') : '') + location.hash); }catch(e){}
+    }
+    return /^(ig-bio|ig-storia|ig-dm|autore)$/.test(ref) ? ref : '';
+  })();
+  function fonteDaReferrer(){
+    if(!document.referrer) return 'diretta';
+    var host = '';
+    try{ host = new URL(document.referrer).hostname.toLowerCase(); }catch(e){}
+    // Dal sito stesso ma senza una fonte salvata, come in una scheda aperta
+    // a parte: non si sa da dove e' cominciata la visita, e non si inventa.
+    if(host === location.hostname || /(^|[.])fantasyitalianuoveproposte[.]it$/.test(host)) return null;
+    if(/(^|[.])instagram[.](com|android)$/.test(host)) return 'instagram';
+    if(/(^|[.])(facebook|fb)[.](com|me)$|^com[.]facebook[.]/.test(host)) return 'facebook';
+    // Solo il motore di ricerca: Gmail e Documenti sono altri siti.
+    if(/^(www[.])?google[.](com?[.])?[a-z]{2,3}$|^com[.]google[.]android[.]googlequicksearchbox$/.test(host)) return 'google';
+    if(/(^|[.])(bing|duckduckgo|ecosia|qwant|startpage|baidu)[.](com|org)$|(^|[.])(search[.]yahoo[.]com|search[.]brave[.]com|yandex[.][a-z]+)$/.test(host)) return 'altri-motori';
+    return 'altri-siti';
+  }
+  function fonteVisita(){
+    try{
+      var salvata = sessionStorage.getItem('fi_fonte');
+      if(salvata !== null) return salvata || null;
+    }catch(e){}
+    var fonte = refArrivo || fonteDaReferrer();
+    try{ sessionStorage.setItem('fi_fonte', fonte || ''); }catch(e){}
+    return fonte;
+  }
+  // [fonte: fine]
   function browserDellAdmin(){
     try{
       if(localStorage.getItem('sb-nncnhlbaqnfqtjwembii-auth-token')) localStorage.setItem('fi_non_contare', '1');
@@ -141,7 +183,7 @@
         method: 'POST',
         keepalive: true,
         headers: { 'apikey': 'sb_publishable_0prYsjRCftybZ7uQ7tTryA_D5N2r9kQ', 'Authorization': 'Bearer sb_publishable_0prYsjRCftybZ7uQ7tTryA_D5N2r9kQ', 'Content-Type': 'application/json' },
-        body: JSON.stringify(corpo)
+        body: JSON.stringify(Object.assign({ p_fonte: fonteVisita() }, corpo))
       }).catch(function(){});
     }catch(e){}
   }
@@ -155,16 +197,17 @@
       return /^\/libri\/[^\/]+\/?$/.test(r.pathname) ? 'correlati' : 'catalogo';
     }catch(e){ return 'esterno'; }
   }
-  function apertura(){
+  function visita(){
     if(navigator.webdriver || /bot|crawl|spider|slurp|google|bing|yandex|baidu|duckduck|preview|facebookexternalhit|embedly|lighthouse|headless/i.test(navigator.userAgent || '')) return;
-    contaUnaVolta('fi_vista_' + id, 'log_book_view', { p_book_id: id, p_origine: origine() });
+    if(pagina === 'scheda'){ if(id) contaUnaVolta('fi_vista_' + id, 'log_book_view', { p_book_id: id, p_origine: origine() }); }
+    else contaUnaVolta('fi_pagina_' + pagina + (id ? '_' + id : ''), 'log_page_view', { p_pagina: pagina, p_news_id: id || null });
   }
-  if(document.prerendering) document.addEventListener('prerenderingchange', apertura, { once: true });
-  else apertura();
+  if(document.prerendering) document.addEventListener('prerenderingchange', visita, { once: true });
+  else visita();
 
   [['storeEditore', 'editore'], ['storeAmazon', 'amazon']].forEach(function(p){
     var link = document.getElementById(p[0]);
-    if(!link) return;
+    if(!link || !id) return;
     function clic(){ contaUnaVolta('fi_clic_' + p[1] + '_' + id, 'log_store_click', { p_book_id: id, p_store: p[1] }); }
     link.addEventListener('click', clic);
     link.addEventListener('auxclick', function(e){ if(e.button === 1) clic(); });
